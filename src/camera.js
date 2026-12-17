@@ -21,3 +21,16 @@ function distanceText(ly){
   for(const [n,u] of [[1e9,'Gly'],[1e6,'Mly'],[1000,'kly'],[.01,'ly'],[auLY*.01,'AU'],[0,'km']])
     if(ly>=n)return Number((ly/(u==='ly'?1:u==='AU'?auLY:u==='km'?1/9.46073e12:n)).toPrecision(4))+' '+u;
 }
+// Local origins are rebound at destination changes. Retain double precision on the CPU.
+const parentScene={
+ 'Cosmic web':'Observable universe','Virgo Cluster':'Cosmic web','Local Group':'Cosmic web',
+ 'Milky Way':'Local Group','Andromeda':'Local Group','Solar neighbourhood':'Milky Way',
+ 'Solar System':'Solar neighbourhood','Orion Nebula':'Milky Way','Pleiades':'Milky Way',
+ 'Crab Pulsar':'Milky Way','Proxima Centauri':'Solar neighbourhood','Sun':'Solar System',
+ 'Moon':'Earth','Europa':'Jupiter',...Object.fromEntries(planets.map(([n])=>[n,'Solar System']))
+};
+function nextScale(o){
+ return {'Observable universe':'Cosmic web','Cosmic web':'Virgo Cluster','Virgo Cluster':'Local Group',
+ 'Local Group':'Milky Way','Milky Way':'Solar neighbourhood','Solar neighbourhood':'Solar System',
+ 'Solar System':'Earth','Earth':'Moon','Jupiter':'Europa'}[o.name];
+}

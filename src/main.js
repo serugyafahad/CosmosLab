@@ -31,6 +31,9 @@ function travel(o,auto=false,saved=null){
   $('name').textContent=$('title').textContent=o.name;$('type').textContent=o.type;
   $('note').textContent=o.note+' Visual structure is procedural.';
   $('surface').disabled=o.kind!=='body';
+  $('wider').disabled=!parentScene[o.name];
+  $('closer').disabled=!nextScale(o);
+  $('closer').textContent=nextScale(o)?'↓ '+nextScale(o):'↓ Explore';
   $('caption').textContent=auto?o.note:'';
   populate(o,level,gpu);sky.style.opacity=1;overlay.style.opacity=1;
  },260);
@@ -62,6 +65,8 @@ function init(){
  $('hole').onclick=()=>travel(findObject('Sagittarius A*'));$('back').onclick=leave;
  $('home').onclick=()=>{stopTour();reset();t=0};
  $('orbit').onclick=reset;
+ $('wider').onclick=()=>travel(findObject(parentScene[object.name]));
+ $('closer').onclick=()=>travel(findObject(nextScale(object)));
  $('free').onclick=()=>{cam.free=true;mode='Flight'};
  $('surface').onclick=()=>{reset();cam.d=zoom=1.003;turnSurface();pane()};
  function turnSurface(){cam.free=true;turn(cam,296,0);mode='Surface'}
@@ -71,11 +76,11 @@ function init(){
  $('quality').onchange=()=>{level=Math.max(0,$('quality').selectedIndex-1);populate(object,level,gpu)};
  $('theme').onchange=()=>document.documentElement.style.setProperty('--a',['#83dcff','#ffbe78','#ff726e'][$('theme').selectedIndex]);
  $('save').onclick=()=>{
-  try{localStorage.cosmos=JSON.stringify({name:object.name,cam,t,mode});$('message').textContent='View saved locally.'}
+  try{localStorage['CosmosLab.'+$('slot').selectedIndex]=JSON.stringify({name:object.name,cam,t,mode});$('message').textContent='View saved locally.'}
   catch{$('message').textContent='Storage unavailable.'}
  };
  $('restore').onclick=()=>{
-  try{const s=JSON.parse(localStorage.cosmos);travel(findObject(s.name),false,s)}
+  try{const s=JSON.parse(localStorage['CosmosLab.'+$('slot').selectedIndex]);travel(findObject(s.name),false,s)}
   catch{$('message').textContent='No saved view available.'}
  };
  $('full').onclick=async()=>{try{await(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen())}catch{$('full').textContent='Unavailable'}};

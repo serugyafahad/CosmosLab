@@ -54,10 +54,12 @@ function lab(){
    '<label>'+n+' <output id="out'+i+'"></output><input id="slide'+i+'" type="range" min="'+min+'" max="'+max+'" step="'+step+'" value="'+(n==='Mass'&&B?1:v)+'"></label>').join('');
   $('formula').innerHTML=math(eq)+why;
   function update(){
+
    const x=+$('slide0').value,y=B?+$('slide1').value:0;
    $('out0').textContent=x+' '+A[1];if(B)$('out1').textContent=y+' '+B[1];
    if(name==='Galaxy collisions')encounterSpeed=x;
    $('answer').textContent=fmt(fn(x,y))+' '+unit+(name==='Stellar luminosity'?' · ≈ '+fmt(lifetime(x))+' Gyr':'');
+   $("formula").innerHTML=math(eq)+worked(+pick.value,x,y);
    const low=A[2],high=A[3],points=Array.from({length:181},(_,i)=>low+(high-low)*i/180);
    const max=Math.max(...points.map(v=>fn(v,y)))||1;
    const X=v=>42+229*(v-low)/(high-low),Y=v=>119-97*v/max;
@@ -71,4 +73,26 @@ function lab(){
   $('vars').oninput=update;update();
  };
  pick.onchange();
+}
+function worked(index,x,y){
+ const n=v=>'<mn>'+fmt(v)+'</mn>',mul='<mo>×</mo>';
+ const inv=frac(n(1),n(x));
+ const red=root(n(1)+'<mo>−</mo>'+inv);
+ const gm=n(G)+mul+n(y)+mul+n(solar);
+ const r=n(x)+mul+n(AU);
+ const v=root(frac(gm,r));
+ const rows=[
+  [red,'Static clock ratio'],
+  [frac(n(2)+mul+n(G)+mul+n(x)+mul+n(solar),n(c**2)+mul+n(1000)),'Convert metres to kilometres'],
+  [n(1)+'<mo>+</mo>'+root(n(1)+'<mo>−</mo>'+n(x*x)),'Horizon in gravitational radii'],
+  [frac(v,n(1000)),'Convert m/s to km/s'],
+  [frac(root(n(2))+mul+v,n(1000)),'Convert m/s to km/s'],
+  [frac(n(TAU)+mul+r,n(86400)+mul+v),'Convert seconds to days'],
+  [frac(n(1),red)+'<mo>−</mo>'+n(1),'Dimensionless shift'],
+  [root(n(rotation(x,0)**2)+'<mo>+</mo>'+n(y*(rotation(x,1)**2-rotation(x,0)**2))),'Disk and halo terms in (km/s)²'],
+  [root(n(rotation(y,0)**2)+'<mo>+</mo>'+n(x*(rotation(y,1)**2-rotation(y,0)**2))),'Disk and halo terms in (km/s)²'],
+  ['<msup>'+n(x)+n(3.5)+'</msup>','Relative to solar luminosity'],
+  [frac(n(2.5),n(x)+mul+n(.00006672)),'Relative distance in disk radii divided by speed in radii/Myr']
+ ];
+ return '<p>1. '+experiments[index][6]+'</p>2. '+rows[index][1]+math(rows[index][0])+'3. '+$('answer').textContent;
 }

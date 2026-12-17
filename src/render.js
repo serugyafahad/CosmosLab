@@ -143,7 +143,9 @@ function renderer(canvas){
   gl.uniform1f(u.gain,Math.sqrt(64000/Math.max(1,count)));
   gl.uniform1f(u.stretch,o.kind==='web'?expansion(t):1);
   gl.uniform1f(u.drift,o.kind==='pair'?Math.max(-80,-1.25+t*speed*.00003336):-100);
-  gl.drawArrays(gl.POINTS,0,count);
+  // A seeded population prefix is representative at every distance.
+  const fraction=cam.free?1:Math.max(.12,Math.min(1,5/cam.d));
+  gl.drawArrays(gl.POINTS,0,Math.floor(count*fraction));
   gl.disable(gl.BLEND);gl.bindFramebuffer(gl.FRAMEBUFFER,null);u=use(post);
   gl.uniform3fv(u.base,o.color);gl.uniform1f(u.shadow,eclipse?1+.8*Math.sin(t):0);
   gl.uniform1i(u.mode,o.name==='Earth'?3:o.kind==='body'?(o.a>4&&o.e<.1?4:1):o.kind==='star'?2:o.kind==='pulse'?5:0);

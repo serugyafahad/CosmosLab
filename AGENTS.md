@@ -1,0 +1,3 @@
+# Contributor guidance
+
+Read AUDIT.md before changing the Kerr integration. Preserve src/kerr.html and its hash unless a deliberate renderer update has been requested. Edit source modules and rebuild with python build.py. Keep generated index.html out of source control. Avoid runtime downloads. Document units, assumptions and the origin of data in src/models.html. Run node tests/core.cjs and node tests/runtime.cjs after rebuilding. Use tests/browser.py when Chromium is available. Record measurements with hardware and workload in TESTING.md. Keep unexecuted platform checks distinct from passing tests.

@@ -5,7 +5,7 @@ const script=html.split('<script>')[1].split('</script>')[0];
 new Function(script);
 assert.equal(Buffer.from(script.match(/KERR="([^"]+)"/)[1],'base64').toString(),read('src/kerr.html'));
 assert(!/<(?:script|link|img)[^>]+(?:href|src)=["']https?:/i.test(html));
-const code=['physics','camera','catalogue','lab','generate','render'].map(p=>read('src/'+p+'.js')).join('\n');
+const code=['physics','catalogue','camera','lab','generate','render'].map(p=>read('src/'+p+'.js')).join('\n');
 new Function('assert',code+`
 function near(a,b,tol=1e-8){assert(Math.abs(a-b)<tol,a+' vs '+b)}
 near(rs(solar),2953.34,1);
