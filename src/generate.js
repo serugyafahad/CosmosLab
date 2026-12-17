@@ -41,8 +41,11 @@ function generate(kind,name,N){
       const T=2800+rand()**3*16000;
       color=T<4800?[1,.52,.26]:[.37,.65,1];size=1+rand()**6*7;
       if(kind==='cloud'&&s<.94){
-        y+=.13*Math.sin(11*x+4*z);size=15+rand()*85;
-        color=(y>x*.7?[.095,.011,.043]:[.009,.048,.075]).map(v=>v*(.3+rand()));
+        const braid=Math.sin(12*x+6*z)+.43*Math.sin(35*x+9*z);
+        y=y*.56+.14*braid+.05*Math.cos(15*z);
+        x+=.08*Math.sin(14*y+6*z);
+        size=14+rand()**2*45;
+        color=(y>x*.7?[.095,.011,.043]:[.009,.048,.075]).map(v=>v*(.15+rand()));
       }
     }
     out.set([x,y,z,...color,size,rate,id],9*i);

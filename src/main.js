@@ -16,6 +16,7 @@ function reset(){
  if(object.kind==='body'||object.kind==='star'||object.kind==='pulse')cam.d=3.4;
  if(object.kind==='pair')cam.d=5.2;
  if(object.kind==='system')cam.pitch=1.05;
+ if(object.kind==='disk')cam.d=2.04;
  if(object.name==='Andromeda')cam.pitch=.26;
  zoom=cam.d;
 }
@@ -49,7 +50,10 @@ function pinch(){
  const [a,b]=[...fingers.values()];
  return Math.hypot(a[0]-b[0],a[1]-b[1]);
 }
-function dolly(f){zoom=Math.max(.004,Math.min(60,zoom*f))}
+function dolly(f){
+ const solid=['star','body','pulse'].includes(object.kind);
+ zoom=Math.max(solid&&!cam.free?1.005:.004,Math.min(60,zoom*f));
+}
 function init(){
  gpu=renderer(sky);lab();search();travel(object);
  document.querySelectorAll('[data-pane]').forEach(b=>b.onclick=()=>pane($(b.dataset.pane).hidden?b.dataset.pane:null));
@@ -143,7 +147,7 @@ function frame(now){
  }
  const dist=distanceText(Math.hypot(...plus(cam.target,axes(cam)[2],-cam.d))*object.scale);
  $('range').textContent=mode+'  ·  '+dist+' from centre';
- $('time').textContent=(direction<0?'− ':'+ ')+Number(t.toPrecision(4))+' '+unit;
+ $('time').textContent=(direction<0?'◀ ':'▶ ')+Number(t.toPrecision(4))+' '+unit;
  $('measure').textContent='Scene unit '+distanceText(object.scale)+' · '+dist+' from origin · '+(playing?fmt(rate):'0')+' '+unit+'/s';
  render();frames++;
  if(now-since>1500){

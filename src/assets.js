@@ -4,6 +4,7 @@ function populate(o,level,gpu){
  if(worker){worker.terminate();URL.revokeObjectURL(workerURL);worker=null}
  let n=levels[level][0];
  if(['star','pulse','body','system','field'].includes(o.kind))n=12000;
+ if(o.kind==='cloud')n=Math.min(n,28000);
  const args=[o.kind,o.name,n];
  function fallback(){gpu.upload(generate(...args))}
  try{

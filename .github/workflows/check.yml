@@ -18,3 +18,36 @@ jobs:
         with:
           name: CosmosLab
           path: index.html
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: python build.py
+      - run: dotnet publish platform/windows -c Release -r win-x64 --self-contained true -o dist
+      - run: |
+          if (!(Test-Path dist/CosmosLab.exe) -or !(Test-Path dist/index.html)) { throw 'Missing files' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CosmosLab-Windows
+          path: dist
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: python3 build.py
+      - run: gradle -p platform/android assembleDebug
+      - run: unzip -p platform/android/build/outputs/apk/debug/*.apk assets/index.html | cmp - index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CosmosLab-Android-debug
+          path: platform/android/build/outputs/apk/debug/*.apk
