@@ -1,0 +1,6 @@
+index.html
+__pycache__/
+node_modules/
+dist/
+.gradle/
+build/

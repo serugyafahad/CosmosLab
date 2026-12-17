@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CosmosLab • Explore. Simulate. Understand.</title>
+<style>/*CSS*/</style></head>
+<body>
+<canvas id="sky"></canvas><canvas id="overlay"></canvas>
+<div id="hud">
+<header><strong><i>◎</i> COSMOS<span>LAB</span></strong><nav>
+<button id="search" data-pane="atlas">Catalogue</button><button data-pane="inspect">Inspect</button><button data-pane="science">Lab</button><button id="hole">Kerr ↗</button><button data-pane="settings" aria-label="Settings">☰</button></nav></header>
+<section id="atlas" hidden><b>Navigation</b><input type="search" id="query" placeholder="Find a destination…" aria-label="Find destination"><div id="entries"></div></section>
+<section id="inspect" hidden><b>Object inspector</b><h2 id="title"></h2><div id="note"></div><p id="measure"></p>
+<button id="orbit">Orbit</button> <button id="free">Free flight</button> <button id="surface">Surface</button>
+<hr><button id="save">＋ Bookmark</button> <button id="restore">Recall</button><p id="message"></p></section>
+<section id="science" hidden><b>Astrophysics laboratory</b><select id="experiment"></select><div id="vars"></div><h2 id="answer"></h2>
+<details open><summary>Calculation</summary><div id="formula"></div></details>
+<details open><summary>Graph</summary><svg id="plot" viewBox="0 0 290 143"></svg></details>
+<details><summary>Models and references</summary><div id="refs">MODELS</div></details></section>
+<section id="settings" hidden><b>Flight controls</b>
+<label>Graphics<select id="quality"><option>Automatic</option><option>Low</option><option>Medium</option><option>High</option><option>Ultra</option></select></label>
+<label>Theme<select id="theme"><option>Ice</option><option>Amber</option><option>Night vision</option></select></label>
+<label>Travel speed<input id="speed" type="range" min="-2" max="2" step=".1" value="0"></label>
+<label><input type="checkbox" id="labels" checked> Object markers</label>
+<label><input type="checkbox" id="eclipse"> Model eclipse on planets</label>
+<p>Drag to turn · pinch / wheel to zoom · WASD to fly · arrows to turn · Space to pause · / to search · H for cinema · Esc to close</p>
+<button id="full">Fullscreen</button> <button id="shot">PNG</button> <button id="hide">Cinema</button><p id="stats"></p></section>
+<div id="identity"><b id="type"></b><h1 id="name"></h1><div id="range"></div><div id="caption"></div></div>
+<footer><button id="tour">▷ Tour</button><button id="reverse" aria-label="Reverse time">⇄</button><button id="pause" aria-label="Pause or play">Ⅱ</button>
+<select id="rate" aria-label="Time speed"><option>.1×</option><option selected>1×</option><option>10×</option><option>100×</option></select><output id="time"></output><button id="home" aria-label="Reset view">⌖</button></footer>
+</div>
+<button hidden id="show">HUD</button><div id="portal" hidden><button id="back">← CosmosLab</button></div><div id="error" hidden></div>
+<script>/*JS*/</script></body></html>
