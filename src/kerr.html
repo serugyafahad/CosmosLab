@@ -1,0 +1,1435 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Kerr Black Hole (Copy)</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: full-bleed WebGL render; instrument readouts pinned to the four corners; one control rail, bottom-left */
+:root{
+  --void:#04050a;
+  --ink:#ece8df;
+  --ink-2:rgba(236,232,223,.64);
+  --ink-3:rgba(236,232,223,.36);
+  --rule:rgba(236,232,223,.14);
+  --plate:rgba(7,8,12,.80);
+  --glow:#ffc48a;               /* follows the disk's blackbody colour */
+  --mono:ui-monospace,"SF Mono","Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --sans:"Avenir Next","Segoe UI Variable Text","Segoe UI","Helvetica Neue",system-ui,sans-serif;
+  --t-xs:10.5px; --t-s:12px; --t-m:13px;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--void);color:var(--ink);font:var(--t-m)/1.4 var(--sans);overflow:hidden;overscroll-behavior:none;-webkit-font-smoothing:antialiased}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline:none;background:var(--void)}
+#view.dragging{cursor:grabbing}
+#view:focus-visible{box-shadow:inset 0 0 0 1px var(--glow)}
+
+.hud{position:fixed;inset:0;display:grid;grid-template:"id perf" auto "gap gap" 1fr "rail cam" auto / minmax(0,1fr) auto;gap:12px;
+  padding-top:max(16px,env(safe-area-inset-top,0px));padding-bottom:max(16px,env(safe-area-inset-bottom,0px));
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  pointer-events:none;transition:opacity .35s}
+.hud>*{pointer-events:auto;min-width:0}
+.hud.hidden{opacity:0}
+.hud.hidden>*{pointer-events:none}
+
+.id{grid-area:id;align-self:start;justify-self:start;pointer-events:none}
+.id h1{margin:0;font:600 var(--t-s)/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;text-wrap:balance}
+.id h1 b{font-weight:600;color:var(--glow)}
+.facts{margin:10px 0 0;display:grid;grid-template-columns:auto auto;gap:3px 14px;justify-content:start;font:var(--t-xs)/1.35 var(--mono);font-variant-numeric:tabular-nums}
+.facts dt{color:var(--ink-3);letter-spacing:.08em;text-transform:uppercase}
+.facts dd{margin:0;color:var(--ink-2)}
+.facts,.cam{transition:opacity .6s}
+.hud.touring .facts,.hud.touring .cam{opacity:0}
+
+.perf{grid-area:perf;align-self:start;justify-self:end;text-align:right;font:var(--t-xs)/1.5 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink-3);pointer-events:none;white-space:nowrap}
+.perf b{font-weight:400;color:var(--ink-2)}
+
+.cam{grid-area:cam;align-self:end;justify-self:end;text-align:right;font:var(--t-xs)/1.5 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink-3);pointer-events:none;white-space:nowrap}
+.cam b{font-weight:400;color:var(--ink-2)}
+.cam .hint{display:block;margin-top:4px;font-family:var(--sans);letter-spacing:.04em;transition:opacity 1.2s}
+.cam .hint.gone{opacity:0}
+
+.rail{grid-area:rail;align-self:end;justify-self:start;width:min(292px,100%);background:var(--plate);border:1px solid var(--rule);border-radius:3px;
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;max-height:min(74vh,560px)}
+.rail-head{display:flex;align-items:center;justify-content:space-between;gap:4px;padding-right:6px}
+.rail-toggle{appearance:none;border:0;background:none;font:var(--t-xs)/1 var(--sans);text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.rail-toggle{padding:10px 12px;color:var(--ink-2);font-weight:600;letter-spacing:.2em;text-align:left}
+.rail-toggle::after{content:"";display:inline-block;width:6px;height:6px;margin-left:9px;border-right:1px solid currentColor;border-bottom:1px solid currentColor;transform:translateY(-3px) rotate(45deg);transition:transform .2s}
+.rail.closed .rail-toggle::after{transform:translateY(0) rotate(-135deg)}
+.rail-acts{display:flex}
+.ico{appearance:none;border:0;background:none;color:var(--ink-3);width:28px;height:34px;padding:0;display:grid;place-items:center;cursor:pointer;transition:color .15s}
+.ico:hover{color:var(--ink)}
+.ico[aria-pressed="true"]{color:var(--glow)}
+.ico svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round}
+.ico .on,.ico[aria-pressed="true"] .off{display:none}
+.ico[aria-pressed="true"] .on{display:block}
+.rail-body{display:flex;flex-direction:column;gap:9px;padding:0 12px 12px;overflow-y:auto;border-top:1px solid var(--rule)}
+.rail.closed .rail-body{display:none}
+.rail.closed{width:auto}
+
+.go{display:grid;grid-template-columns:1fr 1.6fr;gap:6px;padding-top:12px}
+.chips{display:flex;gap:4px}
+.chip,.btn{appearance:none;border:1px solid var(--rule);background:transparent;color:var(--ink-2);border-radius:2px;padding:6px 9px;font:var(--t-xs)/1 var(--sans);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;transition:color .15s,border-color .15s,background .15s}
+.chip{flex:1 1 auto;padding:6px 0;letter-spacing:.06em;white-space:nowrap}
+.chip:hover,.btn:hover{color:var(--ink);border-color:var(--ink-3)}
+.chip[aria-pressed="true"]{color:var(--void);background:var(--glow);border-color:var(--glow)}
+.btn[aria-pressed="true"]{color:var(--glow);border-color:var(--glow)}
+.go .btn{padding:9px 8px;letter-spacing:.18em}
+.btn.fall{background:var(--glow);border-color:var(--glow);color:var(--void);font-weight:600}
+.btn.fall:hover{color:var(--void);border-color:var(--ink)}
+.btn.fall[aria-pressed="true"]{background:transparent;color:var(--glow);font-weight:400}
+input[type=range]:disabled{opacity:.35;cursor:default}
+.flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none}
+
+.row{display:grid;grid-template-columns:74px minmax(0,1fr) 58px;align-items:center;gap:8px}
+.row>span{font:var(--t-xs)/1.2 var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+.row output{font:var(--t-xs)/1 var(--mono);font-variant-numeric:tabular-nums;color:var(--ink);text-align:right;white-space:nowrap}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:18px;background:transparent;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:var(--ink-3)}
+input[type=range]::-moz-range-track{height:1px;background:var(--ink-3)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:9px;height:15px;margin-top:-7px;border-radius:1px;background:var(--glow);border:0}
+input[type=range]::-moz-range-thumb{width:9px;height:15px;border-radius:1px;background:var(--glow);border:0}
+
+.switches{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:9px 8px;padding:3px 0}
+.switch{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font:var(--t-xs)/1 var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2);cursor:pointer}
+.switch input{appearance:none;-webkit-appearance:none;width:22px;height:11px;margin:0;border:1px solid var(--ink-3);border-radius:6px;position:relative;cursor:pointer;transition:border-color .15s}
+.switch input::after{content:"";position:absolute;top:2px;left:2px;width:5px;height:5px;border-radius:50%;background:var(--ink-3);transition:transform .15s,background .15s}
+.switch input:checked{border-color:var(--glow)}
+.switch input:checked::after{transform:translateX(11px);background:var(--glow)}
+
+.seg{display:flex;border:1px solid var(--rule);border-radius:2px;overflow:hidden}
+.seg button{appearance:none;flex:1;border:0;border-left:1px solid var(--rule);background:none;color:var(--ink-3);padding:6px 0;font:var(--t-xs)/1 var(--mono);cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button[aria-pressed="true"]{color:var(--void);background:var(--ink-2)}
+.row.wide{grid-template-columns:74px minmax(0,1fr)}
+.note{margin:2px 0 0;font:var(--t-xs)/1.5 var(--sans);color:var(--ink-3)}
+
+:is(button,input):focus-visible{outline:1px solid var(--glow);outline-offset:2px}
+
+/* one line of words under the picture: the tour's narration and the ride's milestones */
+.cap{position:fixed;left:50%;bottom:max(9vh,64px);transform:translate(-50%,8px);width:max-content;max-width:min(560px,calc(100% - 32px));text-align:center;padding:11px 18px 13px;
+  background:rgba(4,5,10,.66);border:1px solid var(--rule);border-radius:3px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:0;transition:opacity .5s,transform .5s;pointer-events:none}
+.cap.on{opacity:1;transform:translate(-50%,0)}
+.cap.top{bottom:auto;top:max(20px,env(safe-area-inset-top,0px))}
+.cap b{display:block;margin-bottom:6px;font:600 var(--t-xs)/1 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--glow)}
+.cap span{display:block;font:16px/1.45 var(--sans);color:var(--ink);text-wrap:balance}
+.cap i{display:block;margin-top:9px;font:normal var(--t-xs)/1 var(--sans);letter-spacing:.08em;color:var(--ink-3)}
+
+/* names for what is in the picture, each tied to the spot it names */
+.marks{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}
+.marks.on{opacity:1}
+.marks svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.marks line{stroke:rgba(236,232,223,.6);stroke-width:1}
+.marks circle{fill:var(--void);stroke:var(--ink);stroke-width:1}
+.mark{position:absolute;width:max-content;max-width:176px;padding:5px 8px 6px;background:rgba(4,5,10,.7);border:1px solid var(--rule);border-radius:2px;font:var(--t-xs)/1.35 var(--sans);color:var(--ink-2)}
+.mark b{display:block;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--ink)}
+
+.sheet{position:fixed;inset:0;display:grid;place-items:center;background:rgba(4,5,10,.55);
+  padding:16px max(16px,env(safe-area-inset-right,0px)) 16px max(16px,env(safe-area-inset-left,0px))}
+.sheet-in{width:min(340px,100%);background:var(--plate);border:1px solid var(--rule);border-radius:3px;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);padding:16px 18px 18px}
+.sheet h2{margin:0 0 12px;font:600 var(--t-xs)/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--ink-2)}
+.sheet dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 18px;font:var(--t-s)/1.3 var(--sans)}
+.sheet dt{font-family:var(--mono);color:var(--glow);white-space:nowrap}
+.sheet dd{margin:0;color:var(--ink-2)}
+
+.veil{position:fixed;inset:0;display:grid;place-items:center;background:var(--void);color:var(--ink-2);font:var(--t-xs)/1.6 var(--mono);letter-spacing:.14em;text-transform:uppercase;text-align:center;transition:opacity .9s;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.veil.done{opacity:0;pointer-events:none}
+.veil pre{white-space:pre-wrap;text-transform:none;letter-spacing:0;color:var(--ink-3);max-width:70ch;text-align:left}
+.reveal{position:fixed;left:max(16px,env(safe-area-inset-left,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));opacity:.5}
+.reveal:hover{opacity:1}
+
+@media (max-width:640px){
+  /* phones: the controls are a sheet across the bottom edge; the header is its handle */
+  .hud{grid-template:"id perf" auto "gap gap" 1fr "rail rail" auto / minmax(0,1fr) auto;padding-left:0;padding-right:0;padding-bottom:0}
+  .id{margin-left:max(16px,env(safe-area-inset-left,0px))}
+  .perf{margin-right:max(16px,env(safe-area-inset-right,0px))}
+  .cam{display:none}
+  .rail,.rail.closed{width:100%;max-height:58vh;border-width:1px 0 0;border-radius:12px 12px 0 0;padding-bottom:env(safe-area-inset-bottom,0px)}
+  .rail-head{padding-left:max(4px,env(safe-area-inset-left,0px));padding-right:max(8px,env(safe-area-inset-right,0px))}
+  .rail-body{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:16px}
+  .ico{width:36px;height:42px}
+  .perf .wide{display:none}
+  .cap span{font-size:14px}
+  .mark{max-width:124px;font-size:0;padding:5px 7px}
+  .mark b{font-size:9.5px;letter-spacing:.1em}
+}
+@media (max-width:640px) and (min-height:521px){
+  .cap,.cap.top{top:max(92px,calc(env(safe-area-inset-top,0px) + 76px));bottom:auto}
+}
+@media (max-height:520px){
+  .cap,.cap.top{top:auto;bottom:calc(54px + env(safe-area-inset-bottom,0px));padding:8px 14px 9px}
+  .cap i{display:none}
+  .facts{display:none}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<canvas id="view" tabindex="0" aria-label="Real-time render of a spinning black hole and its accretion disk. Drag to orbit, scroll or pinch to zoom, arrow keys to orbit."></canvas>
+
+<div class="flash" id="flash" aria-hidden="true"></div>
+<div class="marks" id="marks" aria-hidden="true"><svg id="marksSvg"></svg></div>
+<div class="hud" id="hud">
+  <header class="id">
+    <h1>Kerr <b>black hole</b></h1>
+    <dl class="facts">
+      <dt>Horizon</dt><dd id="fHor">–</dd>
+      <dt>Light can orbit at</dt><dd id="fPh">–</dd>
+      <dt>Last stable orbit</dt><dd id="fIsco">–</dd>
+      <dt>Disk clock</dt><dd id="fClock">–</dd>
+    </dl>
+  </header>
+
+  <div class="perf" id="perf" aria-hidden="true" hidden></div>
+
+  <section class="rail" id="rail" aria-label="Controls">
+    <div class="rail-head">
+      <button class="rail-toggle" id="railHead" aria-expanded="true" aria-controls="railBody">Controls</button>
+      <div class="rail-acts">
+        <button class="ico" id="bPause" aria-pressed="false" aria-label="Pause" title="Pause (space)"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="off" d="M5.5 3.5v9M10.5 3.5v9"/><path class="on" d="M5 3.5l7.5 4.5L5 12.5z"/></svg></button>
+        <button class="ico" id="bReset" aria-label="Reset" title="Reset everything (R)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.2 8a4.8 4.8 0 1 0 1.5-3.5M4.6 2v2.7h2.7"/></svg></button>
+        <button class="ico" id="bKeys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M6.2 6.3a1.9 1.9 0 1 1 2.9 1.6c-.7.4-1.1.8-1.1 1.6M8 11.5v.3"/></svg></button>
+        <button class="ico" id="bFull" aria-label="Full screen" title="Full screen"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6V3h3M10 3h3v3M13 10v3h-3M6 13H3v-3"/></svg></button>
+        <button class="ico" id="bHide" aria-label="Hide the panel" title="Hide everything but the picture (H)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.8 8s2.3-4 6.2-4 6.2 4 6.2 4-2.3 4-6.2 4-6.2-4-6.2-4z"/><circle cx="8" cy="8" r="1.7"/></svg></button>
+      </div>
+    </div>
+    <div class="rail-body" id="railBody">
+      <div class="go">
+        <button class="btn" id="bTour" aria-pressed="false" title="Let the page show you around (T)">Tour</button>
+        <button class="btn fall" id="bFall" aria-pressed="false" title="Let go and fall through the horizon (F)">Fall in</button>
+      </div>
+      <div class="chips" role="group" aria-label="Views">
+        <button class="chip" data-preset="edge" aria-pressed="true">Edge</button>
+        <button class="chip" data-preset="film" aria-pressed="false" title="Maximal spin, cooler gas, Doppler turned down">Film</button>
+        <button class="chip" data-preset="pole" aria-pressed="false">Pole</button>
+        <button class="chip" data-preset="close" aria-pressed="false">Close</button>
+        <button class="chip" data-preset="static" aria-pressed="false" title="A hole that does not turn">No spin</button>
+      </div>
+      <label class="row" title="How fast the hole turns, as a fraction of the fastest possible (a/M)"><span>Spin</span><input type="range" id="spin" min="0" max="0.998" step="0.002" value="0.94"><output id="spinOut" for="spin"></output></label>
+      <label class="row" title="Temperature of the hottest gas. It sets the colour of the whole disk"><span>Heat</span><input type="range" id="temp" min="0" max="1" step="0.005" value="0.5"><output id="tempOut" for="temp"></output></label>
+      <label class="row" title="Gas moving toward you looks brighter and bluer. Turn it down for an even, film-style disk"><span>Doppler</span><input type="range" id="beam" min="0" max="1" step="0.01" value="1"><output id="beamOut" for="beam"></output></label>
+      <label class="row" title="How fast time runs"><span>Speed</span><input type="range" id="rate" min="0" max="4" step="0.05" value="1"><output id="rateOut" for="rate"></output></label>
+      <label class="row" title="Brightness of the picture, in photographic stops"><span>Exposure</span><input type="range" id="expo" min="-3" max="3" step="0.05" value="0"><output id="expoOut" for="expo"></output></label>
+      <div class="switches">
+        <label class="switch" title="A bright star on a slow orbit. Watch it pass behind the hole"><input type="checkbox" id="starSw" checked>Star</label>
+        <label class="switch" title="Two brighter clumps of gas orbiting in the disk"><input type="checkbox" id="spot" checked>Hot spots</label>
+        <label class="switch" title="Name what is in the picture (L)"><input type="checkbox" id="lab">Labels</label>
+        <label class="switch" title="Drift the camera round the hole when left alone"><input type="checkbox" id="auto" checked>Orbit</label>
+        <label class="switch" title="A latitude and longitude grid on the sky, to show how it is bent"><input type="checkbox" id="grid">Sky grid</label>
+        <label class="switch" title="Frame rate and tracing resolution (P)"><input type="checkbox" id="stat">Stats</label>
+      </div>
+      <div class="row wide" title="How many of the screen's pixels are traced each frame"><span>Sharpness</span>
+        <div class="seg" role="group" aria-label="Render resolution">
+          <button data-res="auto" aria-pressed="true" title="As sharp as this GPU can draw without dropping frames">auto</button><button data-res="0.5" aria-pressed="false">50%</button><button data-res="native" aria-pressed="false" title="Every display pixel, whatever the frame rate">native</button>
+        </div>
+      </div>
+      <p class="note">Light traced backwards through the Kerr metric. Lengths in M = GM/c².</p>
+    </div>
+  </section>
+
+  <div class="cam" id="cam" aria-hidden="true"></div>
+</div>
+<div class="cap" id="cap" role="status"><b id="capT"></b><span id="capS"></span><i id="capF" hidden></i></div>
+
+<div class="sheet" id="keys" hidden>
+  <div class="sheet-in" role="dialog" aria-label="Keyboard shortcuts">
+    <h2>Keys</h2>
+    <dl>
+      <dt>drag</dt><dd>Orbit the hole. While falling: look around</dd>
+      <dt>scroll, pinch</dt><dd>Zoom. While falling: widen the view</dd>
+      <dt>← → ↑ ↓</dt><dd>The same, from the keyboard</dd>
+      <dt>F</dt><dd>Fall in, or climb back out</dd>
+      <dt>T</dt><dd>Play the tour</dd>
+      <dt>L</dt><dd>Labels on the picture</dd>
+      <dt>space</dt><dd>Pause</dd>
+      <dt>R</dt><dd>Reset everything</dd>
+      <dt>H</dt><dd>Hide everything but the picture</dd>
+      <dt>P</dt><dd>Frame rate and resolution</dd>
+      <dt>esc</dt><dd>Close this</dd>
+    </dl>
+  </div>
+</div>
+
+<button class="btn reveal" id="bShow" hidden>Show panel</button>
+<div class="veil" id="veil"><div id="veilMsg">Compiling the geodesic integrator…</div></div>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const canvas = $('view'), veil = $('veil'), veilMsg = $('veilMsg');
+const fail = (msg, detail) => { veilMsg.innerHTML = ''; veilMsg.append(msg); if (detail) { const p = document.createElement('pre'); p.textContent = detail; veilMsg.append(p); } veil.classList.remove('done'); };
+
+const gl = canvas.getContext('webgl2', {antialias:false, alpha:false, depth:false, stencil:false, powerPreference:'high-performance'});
+if (!gl) { fail('This demo needs WebGL 2, which this browser or device does not provide.'); return; }
+
+const renderable = fmt => {                                 // can this float format be a render target here?
+  const t = gl.createTexture(), f = gl.createFramebuffer(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, 4, 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteTexture(t); return ok; };
+const F32 = !!gl.getExtension('EXT_color_buffer_float'), F16 = F32 || !!gl.getExtension('EXT_color_buffer_half_float');
+const HDR = F16 && renderable(gl.RGBA16F);
+const GRID_FMT = F32 && renderable(gl.RGBA32F) ? gl.RGBA32F : HDR ? gl.RGBA16F : 0;   // ray directions want full floats where they exist
+const parallel = gl.getExtension('KHR_parallel_shader_compile');
+const isPhone = Math.min(screen.width, screen.height) < 520 || /Android|iPhone|iPad/i.test(navigator.userAgent);
+const SKY_RES = isPhone ? 512 : 1024;
+const GAS_RES = Math.min(isPhone ? 2048 : 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));   // texels across azimuth; half as many across ln r
+const AF = gl.getExtension('EXT_texture_filter_anisotropic');
+
+/* ───────────────────────────── shaders ───────────────────────────── */
+const HEAD = `#version 300 es
+precision highp float; precision highp int; precision highp sampler3D; precision highp samplerCube;
+${HDR ? '#define ENC(c) (c)\n#define DEC(c) (c)' : '#define ENC(c) ((c)/(1.+(c)))\n#define DEC(c) ((c)/max(1.-(c),.004))'}
+const float TAU=6.28318530718;
+${AF ? '#define ANISO 1' : ''}
+${GRID_FMT === gl.RGBA32F ? '#define GRID32 1' : ''}
+`;
+const VS = `#version 300 es
+in vec2 aP; void main(){ gl_Position=vec4(aP,0.,1.); }`;
+
+const NOISE_LIB = `
+uint pcg(uint v){ uint s=v*747796405u+2891336453u; uint w=((s>>((s>>28u)+4u))^s)*277803737u; return (w>>22u)^w; }
+vec3 grad(ivec3 ip,int per,uint seed){ ip=ip&(per-1); /* per is a power of two */ uint h=pcg(uint(ip.x)+pcg(uint(ip.y)+pcg(uint(ip.z)+seed)));
+  float u=float(h&0xffffu)/65535., v=float(h>>16u)/65535.; float z=u*2.-1., t=v*TAU, s=sqrt(max(1.-z*z,0.)); return vec3(s*cos(t),s*sin(t),z); }
+float pn(vec3 p,int per,uint seed){ vec3 fl=floor(p); ivec3 i=ivec3(fl); vec3 f=p-fl; vec3 u=f*f*f*(f*(f*6.-15.)+10.);
+  float a=dot(grad(i,per,seed),f), b=dot(grad(i+ivec3(1,0,0),per,seed),f-vec3(1,0,0)), c=dot(grad(i+ivec3(0,1,0),per,seed),f-vec3(0,1,0)), d=dot(grad(i+ivec3(1,1,0),per,seed),f-vec3(1,1,0));
+  float e=dot(grad(i+ivec3(0,0,1),per,seed),f-vec3(0,0,1)), g=dot(grad(i+ivec3(1,0,1),per,seed),f-vec3(1,0,1)), h=dot(grad(i+ivec3(0,1,1),per,seed),f-vec3(0,1,1)), k=dot(grad(i+ivec3(1,1,1),per,seed),f-vec3(1,1,1));
+  return mix(mix(mix(a,b,u.x),mix(c,d,u.x),u.y),mix(mix(e,g,u.x),mix(h,k,u.x),u.y),u.z); }
+`;
+
+/* The accretion flow's turbulence, baked once into a tileable map over (azimuth, ln r):
+   R = thin hot filaments, G = the diffuse bed they sit in, B = cool dusty lanes, A = rare bright knots.
+   Thresholds are applied here, before mip-mapping, so a distant disk shows true coverage instead of blurred noise. */
+const FS_GAS = HEAD + NOISE_LIB + `
+uniform vec2 uSize; out vec4 o;
+vec2 g2(ivec2 ip,ivec2 per,uint seed){ ip=((ip%per)+per)%per; float t=float(pcg(uint(ip.x)+pcg(uint(ip.y)+seed))&0xffffu)/65535.*TAU; return vec2(cos(t),sin(t)); }
+float pn2(vec2 p,ivec2 per,uint seed){ vec2 fl=floor(p); ivec2 i=ivec2(fl); vec2 f=p-fl, u=f*f*f*(f*(f*6.-15.)+10.);
+  return mix(mix(dot(g2(i,per,seed),f),dot(g2(i+ivec2(1,0),per,seed),f-vec2(1,0)),u.x),
+             mix(dot(g2(i+ivec2(0,1),per,seed),f-vec2(0,1)),dot(g2(i+ivec2(1,1),per,seed),f-vec2(1,1)),u.x),u.y); }
+float fbm(vec2 p,ivec2 per,uint seed){ float s=0.,a=.5; for(int k=0;k<4;k++){ s+=a*pn2(p*vec2(per),per,seed+uint(k)*17u); a*=.5; per*=2; } return clamp(.5+1.25*s,0.,1.); }
+// ridges where a noise crosses zero. Gradient noise is zero at every lattice point, which would string the ridges
+// along the lattice; summing two copies half a cell apart frees them
+float rdg(vec2 p,ivec2 per,uint seed){ float s=0.,a=.5; for(int k=0;k<4;k++){ vec2 P=p*vec2(per);
+  float n=max(1.-abs(pn2(P,per,seed+uint(k)*29u)+.7*pn2(P+vec2(.5,.5),per,seed+uint(k)*29u+7u))*2.2,0.); s+=a*n*n; a*=.5; per*=2; } return s; }
+void main(){ vec2 p=gl_FragCoord.xy/uSize;
+  vec2 q=vec2(p.x+2.*p.y,p.y);                               // sheared into trailing spirals, two turns across the map, so it still tiles
+  float w1=fbm(q,ivec2(3,5),31u)-.5, w2=fbm(q,ivec2(9,14),37u)-.5;
+  vec2 qs=q+vec2(0.,.014*w1+.004*w2);                        // streak coordinates, bent by slow meanders
+  // streaks: cells dozens of times longer than they are wide, as shear leaves them
+  float s1=fbm(qs,ivec2(2,36),3u), s4=fbm(qs,ivec2(4,84),7u), s2=rdg(qs,ivec2(3,60),97u), s3=rdg(qs,ivec2(5,88),101u), s5=fbm(qs,ivec2(2,14),13u);
+  // turbulence that has not been sheared out yet
+  float t1=fbm(q,ivec2(5,8),211u), t2=fbm(q,ivec2(11,16),223u), t3=fbm(q,ivec2(26,40),227u);
+  float gate=smoothstep(.30,.66,.55*t1+.45*t2);              // where filaments bundle
+  float thin=smoothstep(.22,.62,s2*.62+s3*.48), band=smoothstep(.50,.78,.7*s1+.3*s4);
+  o=vec4(max(thin*(.30+.70*gate),.75*band*band),
+         smoothstep(.22,.78,.45*s1+.30*t1+.25*s4),
+         smoothstep(.56,.70,.50*s5+.30*t2+.20*s4),
+         smoothstep(.60,.76,.45*t2+.35*t3+.20*s4)*smoothstep(.10,.45,s2)); }`;
+
+/* procedural galaxy, baked once into a cube map */
+const FS_SKY = HEAD + NOISE_LIB + `
+uniform int uFace; uniform float uSize; uniform mat3 uGal; out vec4 o;
+float fbm(vec3 p,uint seed,int oct){ float s=0.,a=.5; for(int k=0;k<oct;k++){ s+=a*pn(p,4096,seed+uint(k)*13u); p=p*2.03+vec3(1.7,9.2,4.1); a*=.5; } return s; }
+void main(){
+  vec2 st=gl_FragCoord.xy/uSize*2.-1.; float s=st.x,t=st.y; vec3 d;
+  if(uFace==0) d=vec3(1.,-t,-s); else if(uFace==1) d=vec3(-1.,-t,s); else if(uFace==2) d=vec3(s,1.,t);
+  else if(uFace==3) d=vec3(s,-1.,-t); else if(uFace==4) d=vec3(s,-t,1.); else d=vec3(-s,-t,-1.);
+  d=normalize(d); vec3 g=uGal*d;                      // g.x → galactic centre, g.z → galactic pole
+  float lon=atan(g.y,g.x);
+  vec3 w=g+.10*vec3(fbm(g*2.1+7.,11u,4),fbm(g*2.1+19.,12u,4),fbm(g*2.1+31.,13u,4));      // domain warp
+  float n1=fbm(w*2.4+3.,1u,5), n2=fbm(w*6.+11.,2u,6), n3=fbm(w*15.+5.,3u,6), n4=fbm(w*38.+2.,4u,5), n5=fbm(g*120.,5u,4);
+  float zw=g.z+.07*n1+.02*n2;
+  float along=.22+.78*exp(-lon*lon/1.9);
+  float bulge=exp(-(lon*lon/.22+zw*zw/.030));
+  float thin=exp(-abs(zw)/(.050+.035*along)), thick=exp(-zw*zw/.075);
+  float grain=1.+.9*n3+.7*n4+.9*n5;
+  vec3 c=mix(vec3(.66,.76,1.),vec3(1.,.80,.56),clamp(.45*along+bulge*1.4,0.,1.))*(thin*.17+thick*.036)*along*max(grain,.15);
+  c+=vec3(1.,.80,.55)*bulge*.36*max(.7+.8*n3+.5*n4,.2);
+  // dust lanes: soft ridged filaments hugging the plane, reddening what they cover
+  float rd=1.-abs(n2*2.6+n3*1.4+n1*.8+.05); rd=smoothstep(.35,1.,rd);
+  float rd2=1.-abs(n3*2.8+n4*1.6-.08); rd2=smoothstep(.45,1.,rd2);
+  float dust=(rd*rd*2.6+rd2*rd2*1.1)*exp(-pow(abs(zw+.008)/(.045+.05*bulge),1.5))*(.55+.45*along);
+  c*=exp(-dust*vec3(1.25,1.75,2.5));
+  // emission nebulae strung along the lanes
+  float neb=smoothstep(.20,.45,n3+.5*n4)*smoothstep(.1,.5,rd)*thin;
+  c+=vec3(1.,.16,.26)*neb*.030+vec3(.14,.55,.58)*smoothstep(.22,.5,n4+.3*n2)*thin*.008;
+  c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.5),0.);
+  c+=vec3(.0016,.0020,.0032)*(1.+1.5*thick);
+  o=vec4(ENC(max(c,0.)),1.);
+}`;
+
+/* the geodesic tracer */
+const TRACE_BODY = `
+uniform vec2 uCen, uJit, uFs; uniform float uFocal, uPx;   // uFs: how much finer than a traced pixel to filter the gas (x) and the sky (y), see the resolve pass
+uniform vec3 uCam, uFw, uRt, uUp; uniform vec4 uE0,uE1,uE2,uE3;
+uniform float uA, uRh, uIsco, uRmin, uRout;
+uniform float uS, uRi, uTw;      // the observer's chart (see rhs), inner horizon, twist factor
+float gChart, gLam;               // the chart this ray is traced in, and how far along it the tracer is: affine length, with
+                                  // the photon's energy 1 to the observer, so a pixel's footprint there is uPx*gLam whatever the chart
+uniform float uTpk, uTscale, uBeam, uGrid, uFrame, uSkyRes;
+uniform vec4 uSpot[2]; // r, phi, strength, sigma
+uniform vec4 uStar; uniform vec3 uStarC;   // one bright star: where it stands in the sky, how wide it looks (radians), its light
+uniform vec3 uGalN;
+uniform int uSteps, uNS; uniform float uUseGrid, uMargin;
+uniform samplerCube uSky; uniform sampler2D uGas, uBB, uGridTex;
+uniform vec4 uTurn[64];       // how far each of the 256 rings of the gas map has turned, as a fraction of a circle
+out vec4 o;
+const float RESC=50.;
+const float GC=4.;            // the coarse ray grid has one node every GC pixels
+const float NB=256.;              // the disk turns as this many rings per map height, each at its own orbital rate
+const float PV=3.14159265;        // the gas map spans this much of ln r, so its texels are as wide as they are long
+
+uvec3 pcg3(uvec3 v){ v=v*1664525u+1013904223u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; v^=v>>16u; v.x+=v.y*v.z; v.y+=v.z*v.x; v.z+=v.x*v.y; return v; }
+vec3 hash3(vec3 p){ return vec3(pcg3(uvec3(ivec3(p))))*(1./4294967295.); }
+vec3 bb(float T){ return textureLod(uBB,vec2((log(T)-6.684612)/3.912023,.5),0.).rgb; }   // 800 K … 40 000 K, log-spaced
+
+// Hamilton's equations for a photon in outgoing Kerr–Schild coordinates (M = 1), which stay regular
+// across the past horizon, so rays traced backwards in time can fall straight through it.
+float gW;                         // l·p - pt from the last call of rhs: the photon's momentum along the chart's own null rays
+void rhs(vec3 x,vec3 p,float pt,out vec3 dx,out vec3 dp,out float r){
+  float a=uA*gChart,a2=uA*uA,z=x.z,az2=a2*z*z;
+  float k=.5*(dot(x,x)-a2),s=sqrt(k*k+az2);
+  float r2=k+s,ir=inversesqrt(r2); r=r2*ir;
+  float ra=r2+a2,ira=1./ra,iq=1./(r2*r2+az2);
+  vec2 m=vec2(r*x.x-a*x.y,r*x.y+a*x.x);
+  vec3 l=-gChart*vec3(m*ira,z*ir);
+  float f=2.*r2*r*iq;
+  vec3 gr=vec3(r2*x.xy,ra*z)*(.5*ir/s);
+  float w=dot(l,p)-pt; gW=w;
+  dx=p-f*w*l;
+  float c1=3.*ir-4.*r2*r*iq;
+  vec3 gf=f*(c1*gr-vec3(0.,0.,2.*a2*z*iq));
+  float cg=dot(x.xy,p.xy)*ira-dot(m,p.xy)*2.*r*ira*ira-z*p.z*ir*ir;
+  vec3 glp=-gChart*(cg*gr+vec3((r*p.x+a*p.y)*ira,(r*p.y-a*p.x)*ira,p.z*ir));
+  dp=.5*w*w*gf+f*w*glp;
+}
+
+float wrapPi(float a){ return a-TAU*floor(a/TAU+.5); }
+
+// (filaments, bed, cool lanes, knots) from the baked gas map. The photosphere hands the anisotropic filter a footprint
+// one pixel wide and stretched along the line of sight; the soft dust above it (lod >= 0) needs only a blurred fetch.
+vec4 gas(vec2 uv,vec2 gA,vec2 gB,float lod){
+  if(lod>=0.) return textureLod(uGas,uv,lod);
+#ifdef ANISO
+  return textureGrad(uGas,uv,gA,gB);
+#else
+  vec2 S=vec2(textureSize(uGas,0)); return textureLod(uGas,uv,log2(max(max(length(gB*S),length(gA*S)/6.),1e-4)));
+#endif
+}
+// A texture filter sizes its footprint from the lengths of the two gradients it is given and samples along the longer
+// one. Two long, nearly parallel gradients (a lensed image squeezed along a screen diagonal) would read as a big round
+// blur, so hand it the footprint ellipse's own axes instead: long one first, short one second.
+void axes(inout vec2 gA,inout vec2 gB){
+  vec2 S=vec2(textureSize(uGas,0)), A=gA*S, B=gB*S;
+  float a=A.x*A.x+B.x*B.x, d=A.y*A.y+B.y*B.y, b=A.x*A.y+B.x*B.y, m=.5*(a-d), h=.5*(a+d), k=sqrt(m*m+b*b);
+  vec2 e=m>0.?vec2(k+m,b):vec2(b,k-m); float el=length(e); e=el>1e-12?e/el:vec2(1.,0.);
+  float l1=h+k, l2=max(h-k,l1*1e-4);
+  gA=e*sqrt(l1)/S; gB=vec2(-e.y,e.x)*sqrt(l2)/S;
+}
+
+// gas on a circular prograde orbit through xs: Boyer–Lindquist r, angular velocity, and g = observed / emitted frequency
+// A ray's place x and momentum p, held in the falling chart, as the orbit chart has them (outside the horizon only),
+// and with them a small displacement v at x. Between the two charts the Cartesian frame turns by twice the twist at
+// that radius, and the time coordinate shifts by a function of r with slope 4r/Δ. Both depend on r, so the momentum
+// picks up a part along the gradient of r, and a displacement that changes r is sheared round the axis.
+void toOrbit(inout vec3 x,inout vec3 p,inout vec3 v,float pt,float r){
+  float a2=uA*uA, D=r*r-2.*r+a2, al=2.*(atan(uA,r)+uTw*log((r-uRh)/(r-uRi))), c=cos(al), sn=sin(al), z=x.z;
+  float k=.5*(dot(x,x)-a2), sq=sqrt(k*k+a2*z*z), r2=k+sq, gs=.5/(r*sq); vec3 gr=vec3(r2*x.xy,(r2+a2)*z)*gs;
+  float dal=2.*(uA/D-uA/(r*r+a2)), sS=-dal*(x.x*p.y-x.y*p.x)-4.*r*pt/D, dr=dot(gr,v); mat2 R=mat2(c,-sn,sn,c);
+  p-=gr*sS; x.xy=R*x.xy; p.xy=R*p.xy; v.xy=R*v.xy+dal*dr*vec2(x.y,-x.x); gChart=1.;
+}
+// Azimuth round the hole, as the orbit chart's Cartesian frame has it: that is where the gas pattern is laid down.
+// The other chart's frame is twisted against it, more and more toward the horizon, so there the twist is undone.
+float azim(vec3 xs,float r){ float ph=atan(xs.y,xs.x); return gChart>0.?ph:ph-2.*(atan(uA,r)+uTw*log(max(r-uRh,1e-4)/(r-uRi))); }
+bool orbit(vec3 xs,vec3 ps,float pt,out float r,out float sr,out float Om,out float g){
+  float a=uA*gChart,a2=uA*uA,z=xs.z;
+  float k=.5*(dot(xs,xs)-a2),s=sqrt(k*k+a2*z*z),r2=k+s; r=sqrt(r2);
+  if(r<uRmin||r>uRout) return false;
+  sr=sqrt(r); Om=1./(r*sr+uA);
+  float ra=r2+a2; vec3 l=-gChart*vec3((r*xs.x-a*xs.y)/ra,(r*xs.y+a*xs.x)/ra,z/r);
+  float f=2.*r2*r/(r2*r2+a2*z*z), lu=1.+Om*(xs.x*l.y-xs.y*l.x);
+  float nrm=1.-Om*Om*dot(xs.xy,xs.xy)-f*lu*lu; if(nrm<1e-4) return false;
+  float E=-(pt+Om*(xs.x*ps.y-xs.y*ps.x))*inversesqrt(nrm); if(E<1e-4) return false;   // photon energy in the gas frame
+  g=1./E;
+  if(uS<0.) g=min(g,1.7+.5*log(max(g/1.7,1.)));           // falling: the head-on blueshift would wash the frame out, so it is eased off above what an orbit ever shows
+  return true;
+}
+
+// The map turns with the gas. It is cut into narrow rings in ln r, each carried round rigidly at its own Keplerian
+// rate (uTurn holds each ring's turn so far), so nothing ever winds up or needs resetting. Neighbouring rings blend
+// across a thin strip; the streaks run along the rings, so the joins do not show.
+// rings(): one lookup with the map cut into rings 2^l fine rings wide, each turned as its middle one.
+// pattern(): the gas at xs. fa, fb are the footprint's axes on the disk, tg a measured footprint if there is one.
+vec4 rings(float U,float V,float vb,int l,vec2 gA,vec2 gB){
+  float vc=vb/float(1<<l), w=smoothstep(.8,1.,fract(vc)); int c=int(vc), h=(1<<l)>>1, b=min((c<<l)+h,int(NB)-1);
+  vec4 G=gas(vec2(U-uTurn[b>>2][b&3],V),gA,gB,-1.);
+  if(w>0.){ int d=min(((c+1)<<l)+h,int(NB)-1); G=mix(G,gas(vec2(U-uTurn[d>>2][d&3],V),gA,gB,-1.),w); }
+  return G;
+}
+vec4 pattern(vec3 xs,float r,vec2 fa,vec2 fb,vec4 tg,float lod){
+  float rc=length(xs.xy), phi=azim(xs,r); vec2 er=xs.xy/rc, et=vec2(-er.y,er.x);
+  vec2 sc=vec2(1./(rc*TAU),1./(r*PV)), gA=vec2(dot(fa,et),dot(fa,er))*sc, gB=vec2(dot(fb,et),dot(fb,er))*sc;
+  if(tg.x!=0.||tg.y!=0.){ gA=tg.xy; gB=tg.zw; }             // the footprint measured on the ray grid, where there is one
+  float U=phi/TAU, V=log(r)/PV, vb=clamp(V*NB,0.,NB-.001);
+  if(lod>=0.){
+    // The dust is a thick layer: a lane one fine ring wide would be a thin upright curtain, and a disk of those, seen
+    // at a slant, is a hatch of strokes. So the dust turns in rings 16 times wider, about as wide as it is thick, and
+    // fades from each one's turn to the next all the way across.
+    float vc=max(vb/16.-.5,0.); int b=int(vc)*16+8, c=min(b+16,int(NB)-8);
+    return mix(textureLod(uGas,vec2(U-uTurn[b>>2][b&3],V),lod),textureLod(uGas,vec2(U-uTurn[c>>2][c&3],V),lod),fract(vc)); }
+  // Where a lensed image squeezes several rings into one pixel, picking one ring's turn per pixel would be noise:
+  // there the rings are taken coarser, doubling in width until one covers the pixel
+  float lv=clamp(log2(max((abs(gA.y)+abs(gB.y))*NB,1.)),0.,5.), l0=floor(lv), wl=smoothstep(.7,1.,lv-l0);
+  axes(gA,gB);
+  vec4 G=rings(U,V,vb,int(l0),gA,gB);
+  if(wl>0.) G=mix(G,rings(U,V,vb,int(l0)+1,gA,gB),wl);
+  return G;
+}
+
+// A pixel's footprint on the disk as texture-space gradients, from where the four surrounding grid rays landed
+// (ln r, phi each). Zero if they did not land close together.
+vec4 foot(vec2 a,vec2 b,vec2 c,vec2 d){
+  vec2 gx=.5*vec2(b.x-a.x+d.x-c.x,wrapPi(b.y-a.y)+wrapPi(d.y-c.y))/GC, gy=.5*vec2(c.x-a.x+d.x-b.x,wrapPi(c.y-a.y)+wrapPi(d.y-b.y))/GC;
+  return max(max(abs(gx.x),abs(gy.x)),max(abs(gx.y),abs(gy.y)))<.3?vec4(gx.y/TAU,gx.x/PV,gy.y/TAU,gy.x/PV):vec4(0.);
+}
+
+// orbiting hot spots, each with a trailing tail
+float spots(vec3 xs,float r){
+  float phi=azim(xs,r), boost=0.;
+  for(int i=0;i<2;i++){ vec4 sp=uSpot[i]; float drr=r-sp.x;
+    if(sp.z>0.&&abs(drr)<3.6*sp.w){ float dphi=wrapPi(phi-sp.y)*r;
+      boost+=sp.z*exp(-.5*(drr*drr/(sp.w*sp.w)+dphi*dphi/(sp.w*sp.w*(dphi<0.?9.:1.6)))); } }
+  return boost;
+}
+
+// blackbody emission of gas at radius r: colour follows g·T, intensity g⁴
+vec3 shine(float r,float g,float hot,float heat){
+  float x=uRmin/r, Tn=max(sqrt(sqrt(x*x*x*max(1.-sqrt(x),0.)))*2.049*uTscale,.02);   // Novikov–Thorne-like profile, (x³(1-√x))^¼
+  float gb=pow(g,uBeam), gb2=gb*gb;
+  return bb(uTpk*Tn*hot*gb)*pow(Tn,1.9)*gb2*gb2*heat*2.4;
+}
+// x: where the disk is, fading at the inner edge and at a ragged outer one; y: how much of the smooth gas between
+// the streaks is left, which thins out first, so the outer disk breaks up into separate rings
+vec2 edge(float r,float bed){ float rout=uRout*(.80+.20*bed), in_=smoothstep(uRmin,uRmin+.3*uIsco+.1,r);
+  return vec2(in_*(1.-smoothstep(.62*rout,rout,r)),1.-smoothstep(.30*rout,.80*rout,r)); }
+
+// The disk's photosphere: optically thick gas in the equatorial plane, shaded where the ray crosses it. The footprint
+// is a pixel wide and stretched along the line of sight, so the anisotropic filter resolves it at grazing angles.
+bool surf1(vec3 xs,vec3 ps,float pt,vec3 cd,float spread,vec4 tg,inout vec3 col,inout vec3 tr){
+  float r,sr,Om,g; if(!orbit(xs,ps,pt,r,sr,Om,g)) return false;
+  float px=uPx*uFs.x*gLam, mu=max(abs(cd.z),.03), cl=length(cd.xy), boost=spots(xs,r);
+  // Without a measured footprint: a direct view stretches it along the line of sight; an image bent right round
+  // the hole is squeezed radially instead, so one pixel spans many rings
+  vec2 sd=spread>1.?normalize(xs.xy):(cl>1e-4?cd.xy/cl:vec2(1.,0.));
+  vec4 G=pattern(xs,r,sd*px*min(max(1./mu,spread),16.),vec2(-sd.y,sd.x)*px,tg,-1.);
+  float fil=G.r, bed=G.g, lane=G.b, knot=G.a;
+  vec2 ed=edge(r,bed);
+  float al=1.-exp(-3.*ed.x*((.45+.35*bed)*ed.y+1.8*fil+1.5*knot+3.*boost)/mu);
+  float heat=(.20+.24*bed+3.0*fil+7.*knot)*(1.-.45*lane)+2.2*boost;
+  col+=tr*al*shine(r,g,.62+.16*bed+.42*fil+.55*knot+.85*boost,heat*(1.+4.*boost)); tr*=1.-al;
+  return true;
+}
+
+// What floats above and below it: cooler, dusty gas that only absorbs, and reddens what it covers
+// The gas is always lit in the orbit chart, so a ray still in the falling chart when it meets the disk gets exactly
+// what the same ray would have got after being handed over.
+bool surf(vec3 xs,vec3 ps,float pt,vec3 cd,float spread,vec4 tg,inout vec3 col,inout vec3 tr){
+  if(gChart>0.) return surf1(xs,ps,pt,cd,spread,tg,col,tr);
+  float a2=uA*uA, k=.5*(dot(xs,xs)-a2), r=sqrt(k+sqrt(k*k+a2*xs.z*xs.z)); if(r<uRmin||r>uRout) return false;
+  toOrbit(xs,ps,cd,pt,r); bool hit=surf1(xs,ps,pt,normalize(cd),spread,tg,col,tr); gChart=-1.; return hit;
+}
+void dust(vec3 xs,float w,float run,inout vec3 tr){
+  if(w<1e-4) return;
+  float a2=uA*uA,z=xs.z,k=.5*(dot(xs,xs)-a2),r=sqrt(k+sqrt(k*k+a2*z*z));
+  float m=(1.-smoothstep(.55*uRout,uRout,r))*smoothstep(.9*uIsco+1.5,2.2*uIsco+5.,r); if(m<.004) return;
+  // Blurred to four pixels, this layer is soft anyway, and to the stretch of disk this sample stands for (run): a slanted
+  // ray crosses many lanes between samples, and point samples of them would change with where the steps happen to fall
+  float lod=max(log2(max(4.*uPx*gLam,run)*float(textureSize(uGas,0).y)/(r*PV)),0.);
+  tr*=exp(-4.4*pattern(xs,r,vec2(0.),vec2(0.),vec4(0.),lod).b*m*w*vec3(.72,1.,1.38));
+}
+
+// Where a step's path meets the mid-plane. The path is a curve, and on a long step its chord is off by a pixel or
+// more, by a different amount in a neighbouring pixel that happened to step differently: streaks would show cuts.
+// So: the cubic through both ends with their velocities (va, vb, scaled by the step), and two Newton steps on z.
+vec3 crossing(vec3 x,vec3 dd,vec3 va,vec3 vb,inout float s){
+  vec3 c2=3.*dd-2.*va-vb, c3=va+vb-2.*dd;
+  for(int i=0;i<2;i++){ float f=x.z+s*(va.z+s*(c2.z+s*c3.z)), df=va.z+s*(2.*c2.z+3.*s*c3.z); if(abs(df)>1e-6) s=clamp(s-f/df,0.,1.); }
+  return x+s*(va+s*(c2+s*c3));
+}
+
+// the dust along one stretch of a chord, from height ua to ub
+void haze(vec3 x,vec3 dd,float ta,float tb,float ua,float ub,float L,float cl,inout vec3 tr){
+  float a2=ua*ua, b2=ub*ub, ab=ua*ub, len=L*(tb-ta);
+  dust(x+dd*(.5*(ta+tb)),len*(1.-(a2+ab+b2)*(2./3.)+(a2*a2+a2*ab+a2*b2+ab*b2+b2*b2)*.2),len*cl,tr);
+}
+
+vec3 starLayer(vec3 d,vec3 ddx,vec3 ddy,float A,float B,float C,float idet,float mu,float N,float seed,float dens,float flux){
+  vec3 ad=abs(d); float mx=max(ad.x,max(ad.y,ad.z)); vec2 uv; float face;
+  if(mx==ad.x){ uv=d.yz/d.x; face=d.x>0.?0.:1.; } else if(mx==ad.y){ uv=d.xz/d.y; face=d.y>0.?2.:3.; } else { uv=d.xy/d.z; face=d.z>0.?4.:5.; }
+  vec2 cell=floor((uv*.5+.5)*N);
+  vec3 h=hash3(vec3(cell,face*17.+seed));
+  vec2 sp=(cell+.22+.56*h.xy)/N*2.-1.;
+  vec3 S=face<2.?vec3(1.,sp):(face<4.?vec3(sp.x,1.,sp.y):vec3(sp,1.)); S*=(mod(face,2.)<.5?1.:-1.); S=normalize(S);
+  float gz=dot(S,uGalN);
+  float p=dens*(.30+.70*exp(-gz*gz*14.))/pow(1.+dot(sp,sp),1.5)*2.2;
+  if(h.z>p) return vec3(0.);
+  vec3 h2=hash3(vec3(cell.yx+3.,face*31.+seed+5.));
+  vec3 dl=S-d; vec2 jt=vec2(dot(ddx,dl),dot(ddy,dl));
+  vec2 s=vec2(C*jt.x-B*jt.y,A*jt.y-B*jt.x)*idet;           // where on screen this star's image lands, in pixels
+  float d2=dot(s,s), giant=pow(h2.y,48.)*14.;
+  float fl=flux*((.010+pow(h2.x,7.)*.9+giant)*exp(-d2*.95)+(seed<1.5?giant*.035*exp(-d2*.085):0.));   // the few giants get a soft halo
+  return bb(mix(2600.,22000.,h2.z*h2.z))*fl*mu;
+}
+
+vec3 sky(vec3 d,vec3 ddx,vec3 ddy,float pointSources){
+  float A=dot(ddx,ddx),B=dot(ddx,ddy),C=dot(ddy,ddy);
+  float det=max(A*C-B*B,1e-24), idet=1./det, area=sqrt(det), foot=sqrt(area);
+  if(uGrid>.5){
+    float lat=asin(clamp(d.z,-1.,1.)), lon=atan(d.y,d.x), cl=max(cos(lat),.02);
+    const float D=0.2617994;                                // 15° graticule
+    float a1=abs(fract(lat/D-.5)-.5)*D/foot, a2=abs(fract(lon/D-.5)-.5)*D*cl/foot;
+    float line=1.-smoothstep(.6,1.7,min(a1,a2));
+    float eq=1.-smoothstep(1.2,2.6,abs(lat)/foot);
+    vec3 quad=mix(vec3(.05,.20,.42),vec3(.42,.10,.06),step(0.,d.z));
+    quad=mix(quad,quad.gbr,step(0.,d.x)*.6); quad*=.20+.10*step(0.,d.y);
+    float fade=1./(1.+foot*foot*900.);
+    return quad*.5+(vec3(.55,.75,1.)*line*.55+vec3(1.,.8,.4)*eq*.9)*fade;
+  }
+  float lod=clamp(log2(foot*uSkyRes*.6366)+.5,0.,7.);
+  vec3 c=DEC(textureLod(uSky,d,lod).rgb);
+  float pxs=uPx*uFs.y, mu=min(pxs*pxs/area,24.)*clamp(1e-6/(pxs*pxs),.3,2.5);  // lensing magnification of an unresolved source, flux kept constant across render resolutions
+  mu*=pointSources;                                         // rays wound right round the hole no longer have a usable Jacobian
+  if(mu>.03){
+    c+=starLayer(d,ddx,ddy,A,B,C,idet,mu,56.,1.,.26,1.5);
+    c+=starLayer(d,ddx,ddy,A,B,C,idet,mu,150.,2.,.34,.45);
+    c+=starLayer(d,ddx,ddy,A,B,C,idet,mu,340.,3.,.40,.16);
+    c+=starLayer(d,ddx,ddy,A,B,C,idet,mu,790.,4.,.55,.055);
+  }
+  return c;
+}
+
+void main(){
+  gChart=uS; gLam=0.;
+#ifdef COARSE
+  vec2 P=(gl_FragCoord.xy-1.5)*GC;                           // this grid node's position in full-resolution pixels
+#else
+  vec2 P=gl_FragCoord.xy+uJit;
+#endif
+  vec2 q=(P-uCen)/uFocal;
+  vec3 n=normalize(vec3(1.,q));                              // forward, right, up in the observer's rest frame
+  vec3 nf=normalize(uFw+q.x*uRt+q.y*uUp);                    // where this pixel would look with no gravity
+  vec3 col=vec3(0.), tr=vec3(1.), dir=vec3(0.); float esc=0., turn=0.;
+  float kT=uS<0.?smoothstep(3.,10.,length(uCam)):1.;          // near the hole a falling observer's rays all wind round it: there the bending total says nothing
+  bool fast=false, slab=false; float rlo=1e9, hits=0.; vec4 tg=vec4(0.), tg2=vec4(0.); vec2 hit1=vec2(-1.), hit2=vec2(-1.);
+#ifndef COARSE
+  // Far from the hole and the disk the pixel → sky map is smooth, so it is traced on the coarse grid and
+  // interpolated here. Only cells whose four corners are all plain sky rays qualify.
+  if(uUseGrid>.5){
+    vec2 g=P/GC+1.; ivec2 i0=ivec2(floor(g)); vec2 f=g-floor(g);
+    vec4 ca=texelFetch(uGridTex,i0,0), cb=texelFetch(uGridTex,i0+ivec2(1,0),0), cc=texelFetch(uGridTex,i0+ivec2(0,1),0), cd=texelFetch(uGridTex,i0+ivec2(1,1),0);
+    float wlo=min(min(ca.w,cb.w),min(cc.w,cd.w)), whi=max(max(ca.w,cb.w),max(cc.w,cd.w));
+    if(wlo>.9&&whi<1.1&&max(distance(ca.xyz,cd.xyz),distance(cb.xyz,cc.xyz))<.05){
+      dir=normalize(nf+mix(mix(ca.xyz,cb.xyz,f.x),mix(cc.xyz,cd.xyz,f.x),f.y)); esc=1.; fast=true; }
+    // Where all four corners hit the disk, their landing points give this pixel's true footprint on it, lensing
+    // included: exactly what the texture filter needs. The same again for a second crossing, seen through a gap
+    // in the nearer gas; that one is drawn three times softer, or its hair-thin streaks crosshatch with the ones in front.
+#ifdef GRID32
+    else if(wlo>5.){
+      tg=foot(ca.xy,cb.xy,cc.xy,cd.xy)*uFs.x;
+      if(min(min(ca.z,cb.z),min(cc.z,cd.z))>0.) tg2=foot(vec2(ca.z,ca.w-10.),vec2(cb.z,cb.w-10.),vec2(cc.z,cc.w-10.),vec2(cd.z,cd.w-10.)); }
+#endif
+  }
+#endif
+  if(!fast){
+    vec4 pc=uE0-n.x*uE1-n.y*uE2-n.z*uE3;                     // covariant momentum of the photon that arrives from n
+    vec3 x=uCam,p=pc.yzw; float pt=pc.x;
+    vec3 xo=x, vo=vec3(0.), vp=vec3(0.); float ro=1e9, lam=0., En=-pt, Lz=x.x*p.y-x.y*p.x, Kc=0.; bool trap=false;   // E and L are the same in both charts
+    for(int i=0;i<uSteps;i++){
+      vec3 k1x,k1p,k2x,k2p,k3x,k3p,k4x,k4p; float r,rr;
+      rhs(x,p,pt,k1x,k1p,r);
+      // Each chart suits light going one way. Traced back in time, a ray heading for the hole runs smoothly into it in
+      // the orbit chart, while in the falling chart it would wind round the horizon for ever; a ray heading away is the
+      // other way about. So a falling observer's rays set off in the falling chart and are handed to the orbit chart
+      // if and when they turn inward. One that turns inward closer to the horizon than that chart reaches comes
+      // from the hole's own past: black.
+      if(gChart<0.&&r>uRh&&dot(x,k1x)>0.){
+        if(r*r-2.*r+uA*uA>.001){ vec3 nv=vec3(0.); toOrbit(x,p,nv,pt,r); rhs(x,p,pt,k1x,k1p,r); xo=x; ro=1e9; vp=normalize(k1x); }
+        else break; }
+      float len=length(k1x); vec3 vn=k1x/len;
+      if(gChart>0.){ if(r<uRh*.985) break; }                     // through the horizon
+      // Inside the horizon, in the falling chart, a ray traced back either leaves through the horizon or never does.
+      // rho = 1 ± sqrt(R)/P, from E, L and the radial function R(r) = P^2 - Δ K of Kerr geodesics, tells the two radial
+      // branches apart, and the one with rho > 1 is the one that never gets out: black, without following it.
+      else if(r<uRh){ float Pq=(r*r+uA*uA)*En-uA*Lz;
+        if(length(p-k1x)>600.||r<.5*uRi+.02||(abs(Pq)>1e-6&&gW*(r*r-2.*r+uA*uA)/Pq>1.)) break; }
+      // Falling, much of the view is light that skims the horizon, and whether it gets away is decided by a hair: too
+      // fine for the integration. But R settles it. A ray with a zero of R above where it starts was thrown up by the
+      // hole's own past and falls back: it may still meet the gas, but it never came from the sky. And under the
+      // disk's inner edge, where nothing else can stop a ray, one heading in with no zero of R between it and the
+      // horizon is lost at once, and so is one heading out with a zero ahead.
+      if(uS<0.){
+        if(i==0){ float Pq=(r*r+uA*uA)*En-uA*Lz; Kc=2.*Pq*gW-gW*gW*(r*r-2.*r+uA*uA);   // K, from the branch this chart holds well
+          if(gChart<0.) for(int j=0;j<16;j++){ float rq=mix(max(r,uRh),4.3,(float(j)+.5)/16.), Pj=(rq*rq+uA*uA)*En-uA*Lz; if(Pj*Pj*1.02-(rq*rq-2.*rq+uA*uA)*Kc<=0.){ trap=true; break; } } }
+        // (a ray that only just turns, or only just fails to, is left to the integration: hence the margins)
+        if(r>uRh&&r<uRmin){ bool inw=dot(x,k1x)>0., zero=false; float ra=inw?uRh:r, rb=inw?r:uRmin, mg=inw?.97:1.03;
+          for(int j=0;j<12;j++){ float rq=mix(ra,rb,(float(j)+.5)/12.), Pj=(rq*rq+uA*uA)*En-uA*Lz; if(Pj*Pj*mg-(rq*rq-2.*rq+uA*uA)*Kc<=0.){ zero=true; break; } }
+          if(zero!=inw) break; } }
+      if(i>0&&gChart>0.) turn+=distance(vn,vp);              // total bending so far (not in the falling chart, whose frame twists by itself)
+      vp=vn; rlo=min(rlo,r);
+      if(r>RESC&&dot(x,k1x)<0.){                            // escaped: finish the bending analytically
+        if(trap) break;
+        vec3 xe=x, ve=-k1x;
+        if(ro<RESC){ float t=(RESC-ro)/(r-ro); xe=mix(xo,x,t); ve=-mix(vo,k1x,t); }
+        vec3 v=normalize(ve), xh=normalize(xe); float c=dot(xh,v);
+        dir=normalize(v-(xh-c*v)*(2./(1.+c)-c)/length(xe)); esc=1.; break; }
+      xo=x; vo=k1x; ro=r;
+      // step: a fraction of r, shortened only where the ray is about to cross, or is inside, the disk's slab
+      float rc=length(x.xy);
+      float gap=max(abs(x.z)-.05*rc-.05,0.);                 // height above the slab
+      float app=max(sign(x.z)*vn.z,0.);                      // how fast the ray is closing on the mid-plane (it travels along -k1x)
+      float hin=(.105*rc+.105)/max(abs(vn.z),.03);   // inside: one step straight through
+      float hr=r*min(.45,(uS<0.?mix(.05,.06,smoothstep(2.5,6.,r)):.06)+.02*r);  // (falling: a little shorter by the hole, where most of the view passes)
+      if(uS<0.) hr/=len;                                     // a falling observer's rays are not unit speed
+      float h=-min(hr,(hin+.95*max(gap/(app+.05),rc-uRout))/len);   // backwards in affine parameter
+      gLam=lam-.5*h; lam-=h;
+      rhs(x+.5*h*k1x,p+.5*h*k1p,pt,k2x,k2p,rr);
+      rhs(x+.5*h*k2x,p+.5*h*k2p,pt,k3x,k3p,rr);
+      rhs(x+h*k3x,p+h*k3p,pt,k4x,k4p,rr);
+      vec3 xn=x+h/6.*(k1x+2.*k2x+2.*k3x+k4x), pn=p+h/6.*(k1p+2.*k2p+2.*k3p+k4p);
+      // the part of this chord that lies inside the slab
+      vec3 dd=xn-x; float rmx=max(rc,length(xn.xy));
+      float zH=.05*rmx+.05, t0=0., t1=1.;
+#ifdef COARSE
+      zH+=uMargin;                                           // padded by more than a grid cell's footprint, so every pixel between clean nodes misses the real slab
+      if(abs(dd.z)>1e-6){ float ta=(-zH-x.z)/dd.z, tb=(zH-x.z)/dd.z; t0=max(0.,min(ta,tb)); t1=min(1.,max(ta,tb)); }
+      else if(abs(x.z)>zH) t1=-1.;
+      if(t1>t0&&length(x+dd*clamp(-dot(x,dd)/dot(dd,dd),t0,t1))<uRout+uMargin+.05) slab=true;   // nearest the hole that stretch comes
+      if(hit2.x<0.&&x.z*xn.z<0.){ float sx=x.z/(x.z-xn.z); vec3 xc=crossing(x,dd,h*k1x,h*k4x,sx); float kk=.5*(dot(xc,xc)-uA*uA), rh=sqrt(kk+sqrt(kk*kk+uA*uA*xc.z*xc.z));
+        if(rh>uRmin&&rh<uRout){ vec2 hh=vec2(log(rh),azim(xc,rh)); if(hit1.x<0.) hit1=hh; else hit2=hh; } }   // the first two places it meets the disk
+#else
+      if(abs(dd.z)>1e-6){ float ta=(-zH-x.z)/dd.z, tb=(zH-x.z)/dd.z; t0=max(0.,min(ta,tb)); t1=min(1.,max(ta,tb)); }
+      else if(abs(x.z)>zH) t1=-1.;
+      if(t1>t0&&rmx>uRmin*.7&&length(x+dd*clamp(-dot(x,dd)/dot(dd,dd),t0,t1))<uRout+.05){
+        // dust is sampled along the chord; the photosphere is shaded once, in its place, where the chord crosses the plane
+        float L=length(dd), dt=(t1-t0)/float(uNS); vec3 cd=dd/L; float cl=length(cd.xy);
+        float ts=x.z*xn.z<0.?x.z/(x.z-xn.z):2., sx=ts;      // where it crosses, if it does: along the chord, and along the curve
+        vec3 xs=ts<1.5?crossing(x,dd,h*k1x,h*k4x,sx):x;
+        float spread=max(1.+11.*smoothstep(.8,1.6,turn*kT),hits>0.?10.:1.);   // > 1 for rays bent right round the hole, or already through the disk once
+        // The dust thins out as (1-u^2)^2 across the slab, u = height / half-thickness. Each stretch carries that
+        // profile's exact average, and the stretch the plane cuts is split there, dust above the photosphere going in
+        // front of it and dust below behind: so nothing depends on where the steps happen to fall.
+        vec3 xa=x+dd*t0; float ua=clamp(xa.z/(.05*length(xa.xy)+.05),-1.,1.), ta=t0;
+        for(int j=0;j<uNS;j++){ float tb=t0+dt*float(j+1); vec3 xb=x+dd*tb; float ub=clamp(xb.z/(.05*length(xb.xy)+.05),-1.,1.);
+          if(ts>=ta&&ts<tb){ float tc=ts; ts=2.;
+            haze(x,dd,ta,tc,ua,0.,L,cl,tr);
+            if(surf(xs,mix(p,pn,sx),pt,cd,spread,hits<.5?tg:(hits<1.5?tg2*3.:vec4(0.)),col,tr)) hits+=1.;
+            haze(x,dd,tc,tb,0.,ub,L,cl,tr); }
+          else haze(x,dd,ta,tb,ua,ub,L,cl,tr);
+          ta=tb; ua=ub; }
+        if(ts<1.5&&surf(xs,mix(p,pn,sx),pt,cd,spread,hits<.5?tg:(hits<1.5?tg2*3.:vec4(0.)),col,tr)) hits+=1.;
+        if(max(tr.r,max(tr.g,tr.b))<.004){ tr=vec3(0.); break; }
+      }
+#endif
+      x=xn; p=pn;
+    }
+  }
+#ifdef COARSE
+  if(esc>.5&&!slab&&rlo>6.5&&turn<1.) o=vec4(dir-nf,1.);     // plain sky: where it ends up
+  else if(hit1.x>0.) o=vec4(hit1,hit2.x,10.+(hit2.x>0.?hit2.y:0.));   // disk: where it lands, first and second time
+  else o=vec4(0.);
+#else
+  vec3 ddx=dFdx(dir), ddy=dFdy(dir);
+  ddx*=uFs.y; ddy*=uFs.y; float sf=0.;
+  if(esc>.5&&tr.r>0.){ vec3 sk=sky(dir,ddx,ddy,1.-smoothstep(2.3,3.4,turn*kT));
+    // The star is just a bright patch of sky. Every ray that ends inside it shows it, whichever way round the hole the
+    // ray went, so its arcs and its ring need nothing more than this.
+    // Where the view is squeezed until the whole star is smaller than a pixel, the pixel gets the share of it that the star covers.
+    if(uStar.w>0.){ float ds=length(dir-uStar.xyz), aw=max(length(ddx),length(ddy))*.75+1e-6, u=ds/uStar.w, sm=uStar.w/aw;
+      float disc=(1.-smoothstep(abs(uStar.w-aw),uStar.w+aw,ds))*min(1.,sm*sm)*mix(.8,.4+.6*sqrt(max(1.-u*u,0.)),clamp(sm-.5,0.,1.));
+      sk+=uStarC*(disc+.035*exp(-.8*u)); }
+    if(uS<0.){                                               // falling: the sky arrives Doppler shifted. Brightness goes as the cube of the shift, colour with it
+      float gs=clamp(1./max(-(uE0.x-n.x*uE1.x-n.y*uE2.x-n.z*uE3.x),.02),.12,3.), tint=pow(gs,.9);
+      sk*=gs*gs*gs*vec3(1./tint,1.,tint)/max(.2126/tint+.7152+.0722*tint,1e-3); }
+    if(hits>0.) sk*=min(1.,.8/max(dot(sk,vec3(.2126,.7152,.0722)),1e-4));   // a star seen through a gap in the disk stays under the glow threshold, or it reads as a spark on the gas
+    sk*=tr; col+=sk; sf=clamp(dot(sk,vec3(.2126,.7152,.0722))/max(dot(col,vec3(.2126,.7152,.0722)),1e-6),0.,1.); }
+  if(any(isnan(col))||any(isinf(col))) col=vec3(0.);
+  o=vec4(ENC(clamp(col,0.,3e4)),sf);                         // alpha: how much of this pixel is sky, which the resolve pass treats differently from gas
+#endif
+}`;
+const FS_TRACE = HEAD + TRACE_BODY, FS_COARSE = HEAD + '#define COARSE 1\n' + TRACE_BODY;
+
+/* Temporal reconstruction. The tracer draws fewer pixels than the screen has, at sample points that shift a little
+   every frame. This pass keeps a full-resolution image and, each frame, lets every traced sample update the screen
+   pixels it actually landed on (weight g, falling off with distance); the others keep what they had. Held still, the
+   image fills in to full resolution. Nothing is reprojected: lensing leaves no simple way to say where a pixel was a
+   frame ago. So history is simply trusted less the more the picture moves, down to showing just the newest frame
+   (smoothly enlarged). Gas and sky are judged separately: the camera circling the hole only slides the gas along its
+   own streaks, which hides the lag, but moves every star. alpha of the history holds each pixel's accumulated weight. */
+const FS_RESOLVE = HEAD + `
+uniform sampler2D uCur,uHist; uniform vec2 uRS,uCS,uJit,uDecay,uWmin; uniform float uSig,uWcap; out vec4 o;
+void main(){
+  vec2 k=uRS/uCS, q=gl_FragCoord.xy*k-uJit;                  // this pixel in the traced image, where sample i sits at i+.5
+  vec2 i=clamp(floor(q),vec2(0.),uRS-1.), d=(q-i-.5)/k;      // offset from the nearest traced sample, in screen pixels
+  float g=exp(-dot(d,d)/(2.*uSig*uSig));
+  vec4 nr=texelFetch(uCur,ivec2(i),0), bl=texture(uCur,q/uRS);
+  float sky=mix(bl.a,nr.a,g), wm=mix(uWmin.x,uWmin.y,sky); g*=1.-wm;       // the more this part of the picture moves, the less a sample is tied to where it landed
+  vec3 c=mix(DEC(bl.rgb),DEC(nr.rgb),g);
+  float w=g+wm;
+  vec4 h=texelFetch(uHist,ivec2(gl_FragCoord.xy),0); float W=h.a*uWcap*mix(uDecay.x,uDecay.y,sky);
+  o=vec4(ENC((DEC(h.rgb)*W+c*w)/(W+w)),min(W+w,uWcap)/uWcap); }`;
+
+/* bloom pyramid. rgb carries only what is bright enough to flare in a lens; alpha carries the plain average
+   luminance, which the last level hands to the exposure control */
+const FS_DOWN = HEAD + `
+uniform sampler2D uT; uniform vec2 uTx,uKnee; uniform float uFirst; out vec4 o;
+const vec3 LW=vec3(.2126,.7152,.0722);
+vec4 S(vec2 uv){ vec4 t=texture(uT,uv); vec3 c=DEC(t.rgb); return vec4(c,uFirst>.5?dot(c,LW):t.a/max(1.-t.a,.004)); }
+float kw(vec4 c){ return 1./(1.+dot(c.rgb,LW)); }
+void main(){ vec2 t=uTx, uv=gl_FragCoord.xy*t*2.;                    // uTx = source texel size
+  vec4 a=S(uv+t*vec2(-2,2)),b=S(uv+t*vec2(0,2)),c=S(uv+t*vec2(2,2)),d=S(uv+t*vec2(-2,0)),e=S(uv),f=S(uv+t*vec2(2,0)),
+       g=S(uv+t*vec2(-2,-2)),h=S(uv+t*vec2(0,-2)),i=S(uv+t*vec2(2,-2)),j=S(uv+t*vec2(-1,1)),k=S(uv+t*vec2(1,1)),l=S(uv+t*vec2(-1,-1)),m=S(uv+t*vec2(1,-1));
+  vec4 r;
+  if(uFirst>.5){ vec4 g0=(j+k+l+m)*.25,g1=(a+b+d+e)*.25,g2=(b+c+e+f)*.25,g3=(d+e+g+h)*.25,g4=(e+f+h+i)*.25;   // Karis average tames fireflies
+    float w0=kw(g0)*.5,w1=kw(g1)*.125,w2=kw(g2)*.125,w3=kw(g3)*.125,w4=kw(g4)*.125; r=(g0*w0+g1*w1+g2*w2+g3*w3+g4*w4)/(w0+w1+w2+w3+w4);
+    r.a=g0.a*.5+(g1.a+g2.a+g3.a+g4.a)*.125;                 // the meter wants the plain mean
+    float br=max(r.r,max(r.g,r.b)), s=clamp(br-uKnee.x+uKnee.y,0.,2.*uKnee.y); s=s*s/(4.*uKnee.y+1e-5);
+    r.rgb*=max(s,br-uKnee.x)/max(br,1e-4); }                                                                 // soft-knee threshold
+  else r=e*.125+(a+c+g+i)*.03125+(b+d+f+h)*.0625+(j+k+l+m)*.125;
+  o=vec4(ENC(r.rgb),r.a/(1.+r.a)); }`;
+const FS_UP = HEAD + `
+uniform sampler2D uT,uB; uniform vec2 uTx; uniform float uW; out vec4 o;      // uT = coarser level, uB = this level's downsample
+vec3 S(vec2 uv){ return DEC(texture(uT,uv).rgb); }
+void main(){ vec2 uv=gl_FragCoord.xy/vec2(textureSize(uB,0)); vec2 t=uTx;
+  vec3 r=S(uv)*4.+(S(uv+t*vec2(1,0))+S(uv-t*vec2(1,0))+S(uv+t*vec2(0,1))+S(uv-t*vec2(0,1)))*2.+S(uv+t)+S(uv-t)+S(uv+t*vec2(1,-1))+S(uv+t*vec2(-1,1));
+  o=vec4(ENC(mix(DEC(texture(uB,uv).rgb),r*.0625,uW)),1.); }`;
+const FS_FINAL = HEAD + `
+uniform sampler2D uT,uB,uAvg; uniform vec2 uOut,uSrc,uLook,uKey; uniform float uExp,uBloom,uFrame,uSharp; out vec4 o;
+// AgX display transform (Troy Sobotka), in Benjamin Wrensch's compact form: log encoding over 16.5 stops, a sigmoid,
+// and a gamut inset/outset so that very bright colours drift towards white instead of clipping to a primary
+vec3 agx(vec3 c){
+  const mat3 inset=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104);
+  const mat3 outset=mat3(1.19687900512017,-.0528968517574562,-.0529716355144438,-.0980208811401368,1.15190312990417,-.0980434501171241,-.0989611768448433,-.0989104747993051,1.15107367264116);
+  c=inset*max(c,0.);
+  c=clamp((log2(max(c,1e-10))+12.47393)/16.5,0.,1.);
+  vec3 c2=c*c, c4=c2*c2;
+  c=15.5*c4*c2-40.14*c4*c+31.96*c4-6.868*c2*c+.4298*c2+.1191*c-.00232;
+  c=pow(max(c,0.),vec3(uLook.x)); float l=dot(c,vec3(.2126,.7152,.0722)); c=l+uLook.y*(c-l);   // contrast and saturation of the look
+  return clamp(outset*c,0.,1.);                                                                 // already display-encoded
+}
+float hsh(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec3 S(vec2 uv){ return DEC(texture(uT,uv).rgb); }
+void main(){ vec2 uv=gl_FragCoord.xy/uOut; vec2 t=1./uSrc;
+  vec3 c=S(uv);
+  vec3 nb=(S(uv+vec2(t.x,0.))+S(uv-vec2(t.x,0.))+S(uv+vec2(0.,t.y))+S(uv-vec2(0.,t.y)))*.25;
+  c=max(c+(c-nb)*uSharp,0.);                                 // light unsharp mask while the picture is only an enlarged frame
+  vec3 bl=DEC(texture(uB,uv).rgb);
+  c+=bl*uBloom;
+  vec2 v=uv-.5; c*=1.-dot(v,v)*.42;
+  // gentle eye adaptation from the coarsest bloom level
+  float av=(texture(uAvg,vec2(.5)).a*2.+texture(uAvg,vec2(.3,.4)).a+texture(uAvg,vec2(.7,.4)).a+texture(uAvg,vec2(.3,.6)).a+texture(uAvg,vec2(.7,.6)).a)/6.; av/=max(1.-av,.004);
+  float key=clamp(pow(uKey.x/max(av,1e-3),uKey.y),.02,1.2);
+  c*=uExp*key; c/=1.+dot(c,vec3(.2126,.7152,.0722))*.2;      // roll the very brightest gas off, so its streaks survive the curve
+  c=agx(c);
+  float n=hsh(gl_FragCoord.xy+uFrame*17.13)+hsh(gl_FragCoord.yx+uFrame*7.31)-1.;
+  c+=n*(1.2/255.)+n*.012*sqrt(max(c,0.))*(1.-c);
+  o=vec4(c,1.); }`;
+
+/* ───────────────────────────── GL plumbing ───────────────────────────── */
+function compile(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; }
+function program(fsSrc){ const p = gl.createProgram(); const v = compile(gl.VERTEX_SHADER, VS), f = compile(gl.FRAGMENT_SHADER, fsSrc);
+  gl.attachShader(p, v); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, 'aP'); gl.linkProgram(p); p._f = f; p._v = v; p._u = {}; return p; }
+function ready(p){ return !parallel || gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR); }
+function check(p, name){ if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + (gl.getShaderInfoLog(p._f) || gl.getShaderInfoLog(p._v) || gl.getProgramInfoLog(p))); }
+const U = (p, n) => (n in p._u) ? p._u[n] : (p._u[n] = gl.getUniformLocation(p, n));
+
+const progs = { gas:program(FS_GAS), sky:program(FS_SKY), trace:program(FS_TRACE), coarse:program(FS_COARSE), down:program(FS_DOWN), up:program(FS_UP), fin:program(FS_FINAL), resolve:program(FS_RESOLVE) };
+const quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+const draw = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+const IFMT = HDR ? gl.RGBA16F : gl.RGBA8;
+function target(w, h, fmt = IFMT){ const tex = gl.createTexture(), flt = fmt === IFMT ? gl.LINEAR : gl.NEAREST; gl.bindTexture(gl.TEXTURE_2D, tex); gl.texStorage2D(gl.TEXTURE_2D, 1, fmt, w, h);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, flt); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, flt);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  return {tex, fbo, w, h}; }
+function freeTarget(t){ if (t) { gl.deleteTexture(t.tex); gl.deleteFramebuffer(t.fbo); } }
+
+/* ───────────────────────────── physics (double precision, CPU side) ───────────────────────────── */
+const rHorizon = a => 1 + Math.sqrt(1 - a*a);
+const rPhoton = a => 2 * (1 + Math.cos(2/3 * Math.acos(-a)));
+function rIsco(a){ const z1 = 1 + Math.cbrt(1 - a*a) * (Math.cbrt(1 + a) + Math.cbrt(1 - a)), z2 = Math.sqrt(3*a*a + z1*z1); return 3 + z2 - Math.sqrt((3 - z1) * (3 + z1 + 2*z2)); }
+/* Kerr–Schild metric g = η + f l l, in one of two charts. S = +1 is regular on the past horizon: light traced back in
+   time runs smoothly into the hole, which is what a camera in orbit wants. S = -1 is regular on the future horizon,
+   the one a falling observer crosses. Same hole, same spin; their Cartesian frames differ by a twist about the axis. */
+function metric(x, a, S = 1){ const at = a*S, a2 = a*a, z = x[2], R2 = x[0]*x[0] + x[1]*x[1] + z*z, k = .5*(R2 - a2), s = Math.sqrt(k*k + a2*z*z), r2 = k + s, r = Math.sqrt(r2), ra = r2 + a2;
+  const l = [1, -S*(r*x[0] - at*x[1])/ra, -S*(r*x[1] + at*x[0])/ra, -S*z/r], f = 2*r2*r/(r2*r2 + a2*z*z), m = [];
+  for (let i = 0; i < 4; i++) { m.push([]); for (let j = 0; j < 4; j++) m[i].push((i === j ? (i ? 1 : -1) : 0) + f*l[i]*l[j]); }
+  return m; }
+const dot4 = (m, u, v) => { let s = 0; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) s += m[i][j]*u[i]*v[j]; return s; };
+const lower = (m, u) => [0,1,2,3].map(i => m[i][0]*u[0] + m[i][1]*u[1] + m[i][2]*u[2] + m[i][3]*u[3]);
+const ksR = (x, a) => { const k = .5*(x[0]*x[0] + x[1]*x[1] + x[2]*x[2] - a*a); return Math.sqrt(k + Math.sqrt(k*k + a*a*x[2]*x[2])); };
+/* how far a chart's Cartesian azimuth lags the Boyer–Lindquist one at radius r (times S) */
+const twist = (r, a) => { const d = Math.sqrt(1 - a*a); return Math.atan2(a, r) + (d > 1e-6 ? a / (2*d) * Math.log((r - 1 - d) / (r - 1 + d)) : 0); };
+/* orthonormal frame of an observer at x with four-velocity u (hovering, if none is given): the covariant frame vectors,
+   and under .up the same vectors with their indices raised */
+function tetrad(x, a, axes, S = 1, u = null){ const m = metric(x, a, S), e0 = u || [1/Math.sqrt(-m[0][0]), 0, 0, 0], es = [];
+  for (const ax of axes) { let v = [0, ax[0], ax[1], ax[2]]; const c = dot4(m, v, e0); v = v.map((q, i) => q + c*e0[i]);
+    for (const e of es) { const d = dot4(m, v, e); v = v.map((q, i) => q - d*e[i]); }
+    const n = Math.sqrt(dot4(m, v, v)); es.push(v.map(q => q/n)); }
+  const out = [lower(m, e0), ...es.map(e => lower(m, e))]; out.up = [e0, ...es]; return out; }
+/* Hamilton's equations for a geodesic, the same ones the shader integrates for light: returns dx/dλ, dp/dλ, r and dt/dλ */
+function geoRhs(x, p, pt, a, S){ const at = a*S, a2 = a*a, z = x[2], az2 = a2*z*z, k = .5*(x[0]*x[0] + x[1]*x[1] + z*z - a2), s = Math.sqrt(k*k + az2), r2 = k + s, r = Math.sqrt(r2), ir = 1/r, ra = r2 + a2, ira = 1/ra, iq = 1/(r2*r2 + az2);
+  const m0 = r*x[0] - at*x[1], m1 = r*x[1] + at*x[0], l = [-S*m0*ira, -S*m1*ira, -S*z*ir], f = 2*r2*r*iq, gs = .5*ir/s, gr = [r2*x[0]*gs, r2*x[1]*gs, ra*z*gs];
+  const w = l[0]*p[0] + l[1]*p[1] + l[2]*p[2] - pt, c1 = 3*ir - 4*r2*r*iq, gf = [f*c1*gr[0], f*c1*gr[1], f*(c1*gr[2] - 2*a2*z*iq)];
+  const cg = (x[0]*p[0] + x[1]*p[1])*ira - (m0*p[0] + m1*p[1])*2*r*ira*ira - z*p[2]*ir*ir, e = [(r*p[0] + at*p[1])*ira, (r*p[1] - at*p[0])*ira, p[2]*ir];
+  return { dx:[0,1,2].map(i => p[i] - f*w*l[i]), dp:[0,1,2].map(i => .5*w*w*gf[i] - S*f*w*(cg*gr[i] + e[i])), r, ut:f*w - pt }; }
+function geoStep(F, h, a){ const add = (u, v, c) => u.map((q, i) => q + c*v[i]);
+  const k1 = geoRhs(F.x, F.p, F.pt, a, -1), k2 = geoRhs(add(F.x, k1.dx, .5*h), add(F.p, k1.dp, .5*h), F.pt, a, -1),
+        k3 = geoRhs(add(F.x, k2.dx, .5*h), add(F.p, k2.dp, .5*h), F.pt, a, -1), k4 = geoRhs(add(F.x, k3.dx, h), add(F.p, k3.dp, h), F.pt, a, -1);
+  for (let i = 0; i < 3; i++) { F.x[i] += h/6*(k1.dx[i] + 2*k2.dx[i] + 2*k3.dx[i] + k4.dx[i]); F.p[i] += h/6*(k1.dp[i] + 2*k2.dp[i] + 2*k3.dp[i] + k4.dp[i]); } }
+
+/* blackbody colour table: Planck spectrum × CIE 1931 observer (Wyman et al. fit) → linear sRGB, peak-normalised */
+function blackbody(T){ let X = 0, Y = 0, Z = 0; const g = (l, m, s1, s2) => { const t = (l - m) / (l < m ? s1 : s2); return Math.exp(-.5*t*t); };
+  for (let l = 380; l <= 780; l += 5) { const B = Math.pow(l*1e-3, -5) / Math.expm1(1.4388e7 / (l*T));
+    X += B * (1.056*g(l,599.8,37.9,31.0) + .362*g(l,442.0,16.0,26.7) - .065*g(l,501.1,20.4,26.2));
+    Y += B * (.821*g(l,568.8,46.9,40.5) + .286*g(l,530.9,16.3,31.1));
+    Z += B * (1.217*g(l,437.0,11.8,36.0) + .681*g(l,459.0,26.0,13.8)); }
+  let c = [3.2406*X - 1.5372*Y - .4986*Z, -.9689*X + 1.8758*Y + .0415*Z, .0557*X - .2040*Y + 1.0570*Z].map(v => Math.max(v, 0));
+  const mx = Math.max(...c); return c.map(v => v / mx); }
+
+/* ───────────────────────────── state ───────────────────────────── */
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const tempOf = u => 2200 * Math.pow(18000/2200, u), uOfTemp = T => Math.log(T/2200) / Math.log(18000/2200);
+const P = { spin:.94, temp:6800, beam:1, rate:1, expo:0, spot:1, grid:0, star:1 };           // live (tweened) values
+const G = Object.assign({}, P);                                                      // goals
+const cam = { d:39, th:1.365, ph:.6 }, goal = Object.assign({}, cam);
+let auto = !reduceMotion, paused = false, resMode = 'auto', scale = isPhone ? .6 : .72;
+/* falling in: null from orbit, else the observer's own geodesic { x, p, pt } and bookkeeping. S is the chart in use. */
+let fall = null, pendingFall = false, S = 1, fov = 46, fovG = 46, flash = 0;
+const look = { yaw:0, pitch:0, yawG:0, pitchG:0 };
+let diskTime = 40, frame = 0, lastInput = -1e9, dirty = 2, tweening = 0;
+const autoplay = !reduceMotion;
+/* the star: its place in the sky. It circles slowly, and drifts in latitude toward the one that takes it straight
+   behind the hole as seen from the camera, where it slows right down: so every pass ends in a ring, and the ring lasts. */
+const star = { az:2.6, lat:-.25, drive:null };
+const PRESETS = {
+  edge:  { spin:.94,  temp:6800, beam:1,   d:39, th:1.365 },
+  film:  { spin:.998, temp:5000, beam:.12, d:30, th:1.48 },
+  pole:  { spin:.94,  temp:6200, beam:1,   d:44, th:.30 },
+  close: { spin:.90,  temp:7200, beam:1,   d:7.5, th:1.30 },
+  static:{ spin:0,    temp:5600, beam:1,   d:40, th:1.34 },
+};
+
+/* ───────────────────────────── one-time bakes ───────────────────────────── */
+let gasTex, skyTex, bbTex, galN = [0,0,1];
+function bake(){
+  // blackbody LUT
+  const N = 256, data = new Float32Array(N*4);
+  for (let i = 0; i < N; i++) { const c = blackbody(800 * Math.pow(50, i/(N-1))); data.set([c[0], c[1], c[2], 1], i*4); }
+  bbTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, bbTex);
+  if (HDR) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, N, 1, 0, gl.RGBA, gl.FLOAT, data);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, N, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, Uint8Array.from(data, v => Math.round(v*255)));
+  for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+  for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+
+  const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  // gas map
+  gasTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, gasTex);
+  gl.texStorage2D(gl.TEXTURE_2D, Math.log2(GAS_RES) + 1, gl.RGBA8, GAS_RES, GAS_RES / 2);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, gasTex, 0);
+  gl.useProgram(progs.gas); gl.viewport(0, 0, GAS_RES, GAS_RES / 2); gl.uniform2f(U(progs.gas, 'uSize'), GAS_RES, GAS_RES / 2); draw();
+  gl.generateMipmap(gl.TEXTURE_2D);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  if (AF) gl.texParameterf(gl.TEXTURE_2D, AF.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(AF.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+
+  // galaxy: tilt the band so it passes behind the hole in the opening view, with the bright centre off to one side
+  const cp = [Math.sin(goal.th)*Math.cos(goal.ph), Math.sin(goal.th)*Math.sin(goal.ph), Math.cos(goal.th)], f = cp.map(v => -v);
+  const cross = (a, b) => [a[1]*b[2] - a[2]*b[1], a[2]*b[0] - a[0]*b[2], a[0]*b[1] - a[1]*b[0]], norm = a => { const n = Math.hypot(...a); return a.map(v => v/n); };
+  const rt = norm(cross(f, [0,0,1])), up = cross(rt, f);
+  const core = norm([0,1,2].map(i => f[i] + 1.5*rt[i] + .62*up[i]));
+  const along = norm([0,1,2].map(i => f[i] - .62*rt[i] - .45*up[i]));
+  galN = norm(cross(core, along)); const gy = cross(galN, core);
+  skyTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex);
+  gl.texStorage2D(gl.TEXTURE_CUBE_MAP, Math.log2(SKY_RES) + 1, IFMT, SKY_RES, SKY_RES);
+  gl.useProgram(progs.sky); gl.viewport(0, 0, SKY_RES, SKY_RES); gl.uniform1f(U(progs.sky, 'uSize'), SKY_RES);
+  gl.uniformMatrix3fv(U(progs.sky, 'uGal'), false, [core[0], gy[0], galN[0], core[1], gy[1], galN[1], core[2], gy[2], galN[2]]);
+  for (let i = 0; i < 6; i++) { gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_CUBE_MAP_POSITIVE_X + i, skyTex, 0); gl.uniform1i(U(progs.sky, 'uFace'), i); draw(); }
+  gl.generateMipmap(gl.TEXTURE_CUBE_MAP);
+  gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_CUBE_MAP, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fbo);
+}
+
+/* ───────────────────────────── render targets ───────────────────────────── */
+let accum = null, grid = null, mips = [], hist = [null, null];
+const GC = 4, useGrid = !!GRID_FMT;                            // the ray grid needs a float target
+function resizeCanvas(){ const dpr = Math.min(window.devicePixelRatio || 1, 2); let w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
+  const cap = resMode === 'native' ? 3840*2400 : 2560*1440; if (w*h > cap) { const k = Math.sqrt(cap/(w*h)); w = Math.round(w*k); h = Math.round(h*k); }
+  w = Math.max(w, 2); h = Math.max(h, 2); if (w !== canvas.width || h !== canvas.height) { canvas.width = w; canvas.height = h; } }
+function ensureTargets(){ const w = Math.max(16, Math.round(canvas.width * scale / 2) * 2), h = Math.max(16, Math.round(canvas.height * scale / 2) * 2);
+  if (!hist[0] || hist[0].w !== canvas.width || hist[0].h !== canvas.height) {      // the full-resolution history, and its copy to write the next one into
+    hist.forEach(freeTarget); hist = [target(canvas.width, canvas.height), target(canvas.width, canvas.height)]; fresh = true; }
+  if (accum && accum.w === w && accum.h === h) return;
+  freeTarget(grid); grid = useGrid ? target(Math.ceil(w / GC) + 3, Math.ceil(h / GC) + 3, GRID_FMT) : null;
+  mips.forEach(m => { freeTarget(m.d); freeTarget(m.u); }); mips = [];
+  freeTarget(accum); accum = target(w, h); let mw = w, mh = h;   // the traced frame. The history is untouched by a change of tracing resolution
+  for (let i = 0; i < 7; i++) { mw = Math.max(1, mw >> 1); mh = Math.max(1, mh >> 1); if (Math.min(mw, mh) < 4) break; mips.push({ d:target(mw, mh), u:target(mw, mh) }); } }
+
+/* ───────────────────────────── frame ───────────────────────────── */
+const halton = (i, b) => { let f = 1, r = 0; while (i > 0) { f /= b; r += f * (i % b); i = Math.floor(i / b); } return r; };
+const NB = 256, ringR = Array.from({length:NB}, (_, b) => Math.exp(Math.PI * (b + .5) / NB)), ringTurn = new Float64Array(NB), ringF32 = new Float32Array(NB); let ringTime = -1;
+// Each ring also starts at its own random angle. Left to the orbital rates alone, there are radii where neighbouring
+// rings differ by nearly a whole number of turns, and wide features line up across them into a regular hatch.
+const ringPhase = Array.from({length:NB}, (_, b) => { const x = Math.sin((b + 1) * 127.1) * 43758.5453; return x - Math.floor(x); });
+let prevCam = null, last = 0, fpsEma = 60, msEma = 16.7, drift = 0, wob = 0, shift = 0, shiftDrawn = 0, lift = 0, liftDrawn = 0, fresh = true, lastReadout = 0, sharpD = 0, sharpS = 0;
+
+function step(now){
+  const gapMs = now - last, dt = Math.min(gapMs / 1000 || .016, .1); last = now; frame++;
+  msEma += (Math.min(gapMs || 16.7, 2000) - msEma) * (gapMs > 100 ? .5 : .1); fpsEma = 1000 / msEma;
+
+  // ease parameters and camera toward their goals
+  const k = 1 - Math.exp(-dt * 3.2); let moving = 0;
+  for (const key in P) { const d = G[key] - P[key]; if (Math.abs(d) > 1e-4) { P[key] += d * k; moving = 1; } else P[key] = G[key]; }
+  if (moving) dirty = 2;
+  const idle = (now - lastInput) / 1000;
+  drift += ((auto && idle > 2.5 ? 1 : 0) - drift) * (1 - Math.exp(-dt * .8));
+  goal.ph += dt * .016 * drift; wob += dt * drift;
+  const kc = 1 - Math.exp(-dt * (tweening > 0 ? 1.5 : 9)); tweening = Math.max(0, tweening - dt);
+  cam.d += (goal.d - cam.d) * kc; cam.th += (goal.th - cam.th) * kc; cam.ph += (goal.ph - cam.ph) * kc;
+  if (!paused) diskTime += dt * P.rate * 4.2;
+
+  tourStep(dt); if (capLeft > 0 && (capLeft -= dt) <= 0) hush();
+  const gpuMs = gpuPoll();
+  if (resMode === 'auto') { if (!document.hidden) scale = gov.update(gapMs, gpuMs, now); } else scale = resMode === 'native' ? 1 : +resMode;
+  resizeCanvas(); ensureTargets(); gpuBegin();
+  const W = accum.w, H = accum.h, a = P.spin;
+  if (pendingFall && Math.abs(cam.th - goal.th) < .012) startFall();
+  let th = Math.min(Math.max(cam.th + .035 * Math.sin(wob * .13) * drift, .02), Math.PI - .02), camR = cam.d, u4 = null;
+  let pos = [cam.d*Math.sin(th)*Math.cos(cam.ph), cam.d*Math.sin(th)*Math.sin(cam.ph), cam.d*Math.cos(th)];
+  if (fall) { u4 = fallStep(dt, a); if (fall) { pos = fall.x.slice(); camR = Math.hypot(pos[0], pos[1], pos[2]); th = Math.acos(pos[2] / camR); } else u4 = null; }
+  if (!fall || !fall.end) flash = Math.max(0, flash - dt / 1.4);
+  // the ride ends in light: the exposure runs away first, so what is bright burns out while the dark stays dark, and only then the white closes over
+  const burnout = fall && fall.end && !fall.abort ? flash : 0;
+  { const fo = burnout ? Math.pow(Math.max(0, (flash - .5) / .5), 2) : flash;   // and the tour cuts between shots through black
+    if (tour.dip > fo) $('flash').style.background = '#000';
+    $('flash').style.opacity = Math.max(fo, tour.dip).toFixed(3); }
+  const cross = (u, v) => [u[1]*v[2] - u[2]*v[1], u[2]*v[0] - u[0]*v[2], u[0]*v[1] - u[1]*v[0]];
+  const fw0 = pos.map(v => -v / camR), rl = Math.hypot(fw0[1], fw0[0]), rt0 = [fw0[1]/rl, -fw0[0]/rl, 0], up0 = cross(rt0, fw0);
+  // where the camera points: at the hole from orbit, and wherever the viewer has turned it while falling
+  const kl = 1 - Math.exp(-dt * 10); look.yaw += (look.yawG - look.yaw) * kl; look.pitch += (look.pitchG - look.pitch) * kl; fov += (fovG - fov) * (1 - Math.exp(-dt * 2.5));
+  const cy = Math.cos(look.yaw), sy = Math.sin(look.yaw), cp = Math.cos(look.pitch), sp = Math.sin(look.pitch);
+  const fw = [0,1,2].map(i => cp*(cy*fw0[i] + sy*rt0[i]) + sp*up0[i]), rt = [0,1,2].map(i => cy*rt0[i] - sy*fw0[i]), up = cross(rt, fw);
+  const E = tetrad(pos, a, [fw, rt, up], S, u4);
+  if (fall) fall.u = u4;
+  { const wrap = v => v - 2 * Math.PI * Math.round(v / (2 * Math.PI)), lat0 = th - Math.PI / 2,
+      az0 = Math.atan2(pos[1], pos[0]) + Math.PI - 1.2 * a * Math.sin(th) / camR;   // behind the hole, and a little to one side: its spin drags the light round, and the ring forms there
+    if (star.drive != null && !fall) { star.az = az0 + star.drive; star.lat = lat0; }
+    else if (!paused) { const sep = Math.hypot(wrap(star.az - az0) * Math.cos(lat0), star.lat - lat0);
+      star.az += dt * .09 * Math.min(P.rate, 2) * (fall ? 1 : Math.min(1, Math.max(.07, sep / .3)));
+      if (!fall) star.lat += (lat0 - star.lat) * (1 - Math.exp(-dt * .3)); } }
+  const focal = .5 * Math.min(H, W / 1.18) / Math.tan(.5 * fov * Math.PI / 180);
+
+  // keep the hole centred in the part of the frame the control rail leaves clear
+  const railOpen = innerWidth > 640 && !rail.classList.contains('closed') && !$('hud').classList.contains('hidden');
+  shift += ((railOpen ? .5 * (rail.offsetWidth + 16) / Math.max(canvas.clientWidth, 1) : 0) - shift) * (1 - Math.exp(-dt * 3));
+  if (Math.abs(shift - shiftDrawn) > 2e-4) { shiftDrawn = shift; dirty = Math.max(dirty, 1); }
+  // and on a phone, above the sheet when it is up
+  const sheetUp = innerWidth <= 640 && !rail.classList.contains('closed') && !$('hud').classList.contains('hidden');
+  lift += ((sheetUp ? Math.min(.3, .5 * rail.offsetHeight / Math.max(canvas.clientHeight, 1)) : 0) - lift) * (1 - Math.exp(-dt * 4));
+  if (Math.abs(lift - liftDrawn) > 2e-4) { liftDrawn = lift; dirty = Math.max(dirty, 1); }
+
+  // How far the picture moved since the last frame, in traced pixels, and so how far to trust the history (see the
+  // resolve pass). Circling the hole (pxAz) is kept apart from every other move (pxOt): it barely disturbs the gas.
+  let pxAz = 0, pxOt = 1e3; const camNow = fall ? null : [cam.ph, th, cam.d];
+  if (prevCam && camNow) { pxAz = Math.abs(camNow[0] - prevCam[0]) * Math.sin(th) * focal * 1.6; pxOt = (Math.abs(camNow[1] - prevCam[1]) + Math.abs(camNow[2] - prevCam[2]) / cam.d) * focal * 1.6; }
+  if (fall || Math.abs(look.yawG - look.yaw) + Math.abs(look.pitchG - look.pitch) + Math.abs(fovG - fov) * .02 > 1e-3) pxOt = Math.max(pxOt, 4);
+  prevCam = camNow; if (dirty > 0) { pxOt = Math.max(pxOt, 4); dirty--; }
+  const frozen = paused || P.rate < .01, ratio = Math.min(1, W / canvas.width);
+  // the history has to span the frames it takes the samples to cover every screen pixel, and no longer: the gas moves meanwhile
+  const tau = Math.min(Math.max(1.4 / (ratio * ratio) * dt, .03), .07);
+  const trust = (px, dead, holds) => { const v = Math.max(0, px - dead), m = fresh ? 1 : Math.min(1, v / 1.2);
+    return { m, decay:m >= 1 ? 0 : Math.max(0, (holds && px < .02 ? 1 : Math.exp(-dt / tau)) - .42 * v), wmin:.03 + .97 * m }; };
+  const tD = trust(pxOt + .15 * pxAz, .15, frozen), tS = trust(pxOt + pxAz, .02, paused || P.star < .01);   // gas; sky, which stands still whenever the camera does
+  // once a part of the picture is settling, its texture is filtered for a screen pixel, not a traced one: that is the detail the history collects
+  sharpD += ((tD.m < .05 ? 1 : 0) - sharpD) * (tD.m < .05 ? 1 - Math.exp(-dt * 5) : 1); sharpS += ((tS.m < .05 ? 1 : 0) - sharpS) * (tS.m < .05 ? 1 - Math.exp(-dt * 5) : 1);
+  const fine = Math.max(ratio, .4), fsD = 1 + (fine - 1) * sharpD, fsS = 1 + (fine - 1) * sharpS;
+  const jit = tD.m < .9 && tS.m < .9 ? 1 : 0, jx = jit * (halton(frame % 32 + 1, 2) - .5), jy = jit * (halton(frame % 32 + 1, 3) - .5);
+  fresh = false;
+
+  const isco = rIsco(a), rmin = Math.max(.80 * isco, 1.045 * rPhoton(a));
+  // how far each ring of the gas map has turned: accumulated here in doubles, so it stays exact for hours
+  { const dM = diskTime - ringTime, jump = Math.abs(dM) > 5 || ringTime < 0; ringTime = diskTime;
+    for (let b = 0; b < NB; b++) { const om = 1 / (Math.pow(ringR[b], 1.5) + a), ph = jump ? om * diskTime / (2*Math.PI) : ringTurn[b] + om * dM / (2*Math.PI); ringTurn[b] = ph - Math.floor(ph); ringF32[b] = (ringTurn[b] + ringPhase[b]) % 1; }
+  }
+  const spots = []; for (let i = 0; i < 2; i++) { const rs = isco * (i ? 2.9 : 1.75) + (i ? 2.4 : .9), om = 1 / (Math.pow(rs, 1.5) + a);
+    spots.push(rs, (om * diskTime + i * 2.4) % (2*Math.PI), P.spot * (i ? .9 : 1.1), .50 + .22 * i); }
+  const traceUniforms = t => { gl.useProgram(t);
+    gl.uniform2f(U(t,'uCen'), W * (.5 + shiftDrawn), H * (.5 + liftDrawn)); gl.uniform2f(U(t,'uJit'), jx, jy); gl.uniform2f(U(t,'uFs'), fsD, fsS);
+    gl.uniform1f(U(t,'uFocal'), focal); gl.uniform1f(U(t,'uPx'), 1 / focal); gl.uniform3fv(U(t,'uCam'), pos);
+    gl.uniform3fv(U(t,'uFw'), fw); gl.uniform3fv(U(t,'uRt'), rt); gl.uniform3fv(U(t,'uUp'), up);
+    gl.uniform4fv(U(t,'uE0'), E[0]); gl.uniform4fv(U(t,'uE1'), E[1]); gl.uniform4fv(U(t,'uE2'), E[2]); gl.uniform4fv(U(t,'uE3'), E[3]);
+    gl.uniform1f(U(t,'uA'), a); gl.uniform1f(U(t,'uRh'), rHorizon(a)); gl.uniform1f(U(t,'uIsco'), isco); gl.uniform1f(U(t,'uRmin'), rmin); gl.uniform1f(U(t,'uRout'), 22);
+    gl.uniform1f(U(t,'uTpk'), P.temp); gl.uniform1f(U(t,'uTscale'), Math.pow(rmin / 1.62, -.375));   // slower spin → wider, cooler inner edge
+    gl.uniform1f(U(t,'uBeam'), P.beam); gl.uniform1f(U(t,'uGrid'), P.grid); gl.uniform1f(U(t,'uFrame'), frame % 1024); gl.uniform1f(U(t,'uSkyRes'), SKY_RES);
+    gl.uniform4fv(U(t,'uSpot'), spots); gl.uniform3fv(U(t,'uGalN'), galN);
+    gl.uniform4f(U(t,'uStar'), Math.cos(star.lat) * Math.cos(star.az), Math.cos(star.lat) * Math.sin(star.az), Math.sin(star.lat), .0115 * P.star); gl.uniform3f(U(t,'uStarC'), 15, 18.5, 24);
+    gl.uniform1i(U(t,'uSteps'), fall ? 300 : 230);   // falling at high spin, light can circle the hole many times before it gets away
+    gl.uniform1i(U(t,'uNS'), 2);                    // dust stretches per step; each is blurred over its own length, so two are enough
+    gl.uniform1f(U(t,'uUseGrid'), useGrid ? 1 : 0); gl.uniform1f(U(t,'uMargin'), 1.2 * GC * (camR + 28) / focal);
+    const dh = Math.sqrt(1 - a*a); gl.uniform1f(U(t,'uS'), S); gl.uniform1f(U(t,'uRi'), 1 - dh); gl.uniform1f(U(t,'uTw'), dh > 1e-6 ? a / (2*dh) : 0); };
+
+  // 1. geodesics only, on one node in sixteen: the pixel → sky map for everything that is plainly sky
+  if (useGrid) { traceUniforms(progs.coarse); gl.bindFramebuffer(gl.FRAMEBUFFER, grid.fbo); gl.viewport(0, 0, grid.w, grid.h); draw(); }
+  // 2. every pixel: interpolate that map where it is clean, integrate the full geodesic and march the disk elsewhere
+  const t = progs.trace; traceUniforms(t);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, accum.fbo); gl.viewport(0, 0, W, H);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gasTex); gl.uniform1i(U(t,'uGas'), 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_CUBE_MAP, skyTex); gl.uniform1i(U(t,'uSky'), 1);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, bbTex); gl.uniform1i(U(t,'uBB'), 2);
+  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, useGrid ? grid.tex : bbTex); gl.uniform1i(U(t,'uGridTex'), 3);
+  gl.uniform4fv(U(t,'uTurn[0]'), ringF32);
+  draw();
+
+  // 3. fold the traced frame into the full-resolution history
+  { const r = progs.resolve, cw = canvas.width, ch = canvas.height, sig = .35 * Math.max(1, .45 / ratio); gl.useProgram(r); hist.reverse();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, hist[0].fbo); gl.viewport(0, 0, cw, ch);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, accum.tex); gl.uniform1i(U(r,'uCur'), 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, hist[1].tex); gl.uniform1i(U(r,'uHist'), 1);
+    gl.uniform2f(U(r,'uRS'), W, H); gl.uniform2f(U(r,'uCS'), cw, ch); gl.uniform2f(U(r,'uJit'), jx, jy);
+    gl.uniform2f(U(r,'uDecay'), tD.decay, tS.decay); gl.uniform2f(U(r,'uWmin'), tD.wmin, tS.wmin); gl.uniform1f(U(r,'uSig'), sig); gl.uniform1f(U(r,'uWcap'), HDR ? 48 : 8);
+    draw(); }
+
+  // bloom: downsample chain, then tent-filtered upsample
+  gl.activeTexture(gl.TEXTURE0); const dn = progs.down; gl.useProgram(dn); gl.uniform1i(U(dn,'uT'), 0);
+  let src = hist[0];
+  mips.forEach((m, i) => { gl.bindFramebuffer(gl.FRAMEBUFFER, m.d.fbo); gl.viewport(0, 0, m.d.w, m.d.h); gl.bindTexture(gl.TEXTURE_2D, src.tex);
+    gl.uniform2f(U(dn,'uTx'), i === 0 ? .5/m.d.w : 1/src.w, i === 0 ? .5/m.d.h : 1/src.h); gl.uniform1f(U(dn,'uFirst'), i === 0 ? 1 : 0); gl.uniform2f(U(dn,'uKnee'), 1, .45);
+    draw(); src = m.d; });
+  const upP = progs.up; gl.useProgram(upP); gl.uniform1i(U(upP,'uT'), 0); gl.uniform1i(U(upP,'uB'), 1);
+  let coarse = mips[mips.length - 1].d;
+  for (let i = mips.length - 2; i >= 0; i--) { const m = mips[i]; gl.bindFramebuffer(gl.FRAMEBUFFER, m.u.fbo); gl.viewport(0, 0, m.u.w, m.u.h);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, coarse.tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, m.d.tex);
+    gl.uniform2f(U(upP,'uTx'), 1/coarse.w, 1/coarse.h); gl.uniform1f(U(upP,'uW'), .5); draw(); coarse = m.u; }
+
+  // tone-map to the canvas
+  const fp = progs.fin; gl.useProgram(fp); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hist[0].tex); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, coarse.tex);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, mips[mips.length - 1].d.tex); gl.uniform1i(U(fp,'uAvg'), 2);
+  gl.uniform1i(U(fp,'uT'), 0); gl.uniform1i(U(fp,'uB'), 1); gl.uniform2f(U(fp,'uOut'), canvas.width, canvas.height); gl.uniform2f(U(fp,'uSrc'), W, H);
+  gl.uniform1f(U(fp,'uExp'), Math.pow(2, P.expo) * (1 + 80 * burnout * burnout * burnout)); gl.uniform2f(U(fp,'uLook'), 1.5, 1.15); gl.uniform2f(U(fp,'uKey'), .2, .85); gl.uniform1f(U(fp,'uBloom'), 1.7); gl.uniform1f(U(fp,'uFrame'), frame % 256);
+  gl.uniform1f(U(fp,'uSharp'), ratio < .98 ? .22 * (1 - sharpD) : 0);
+  draw(); gpuEnd();
+
+  if (frame % 12 === 0 || now - lastReadout > 500) { lastReadout = now; readouts(th); }
+  view.E = E; view.pos = pos; view.a = a; view.ok = !fall; view.f = focal * canvas.clientWidth / W; view.cx = canvas.clientWidth * (.5 + shiftDrawn); view.cy = canvas.clientHeight * (.5 - liftDrawn);
+  if (marksOn) marksStep(th);
+  requestAnimationFrame(step);
+}
+
+/* Keep the frame rate up by trading internal resolution. Real GPU timings drive it where the browser exposes
+   them; otherwise it works from frame intervals, which vsync quantises, so it has to probe and climb. */
+/*GOV-BEGIN*/
+function makeGovernor(start, hasTimer){
+  const MIN = .26, T60 = 1000 / 60, q = v => Math.round(Math.min(1, Math.max(MIN, v)) * 50) / 50;
+  let scale = q(start), T = T60, settle = 30, mode = hasTimer ? 'gpu' : 'raf', verifying = false;
+  let rafSum = 0, rafN = 0, gSum = 0, gN = 0, gMax = 0, gpuShown = null, doubt = 0, longRun = 0, limbo = 0, failed = false;
+  let ref = null, good = null, cut = null, ceiling = 1, ceilingUntil = 0, hold = 45000;
+  const clear = () => { rafSum = rafN = gSum = gN = gMax = 0; };
+  const set = (v, wait) => { v = q(v); if (v !== scale) { scale = v; settle = wait; } clear(); };
+  return {
+    get scale(){ return scale; }, get gpuMs(){ return mode === 'gpu' ? gpuShown : null; }, get mode(){ return mode; }, get budget(){ return T; },
+    reset(){ clear(); settle = 20; ceilingUntil = 0; hold = 45000; failed = false; ref = good = null; },   // the scene changed: forget what failed before
+    update(rafMs, gpuMs, now){
+      if (rafMs > 250 && ++longRun < 4) { clear(); return scale; }   // the tab was hidden, or a one-off hitch
+      if (rafMs <= 250) longRun = 0;
+      if (gpuMs != null) gpuShown = gpuShown == null ? gpuMs : gpuShown + (gpuMs - gpuShown) * .2;
+      if (settle > 0) { settle -= Math.max(1, rafMs / T60); return scale; }   // let a change take effect before judging it
+      rafSum += rafMs; rafN++; if (gpuMs != null) { gSum += gpuMs; gN++; gMax = Math.max(gMax, gpuMs); }
+
+      if (mode === 'gpu') {                                       // real timings: solve for the resolution directly
+        const want = .76 * T;
+        if (gN < (gSum > gN * want * 2.5 ? 3 : 12)) { if (rafN > 150) mode = 'raf', hasTimer = false, clear(); return scale; }   // the timer never answers
+        const g = (gSum - gMax) / (gN - 1), raf = rafSum / rafN, ratio = want / g;                 // mean without the worst sample
+        if (T > T60 * 1.05 && raf < T * .85) T = Math.max(T60, raf * 1.04);
+        // room on the GPU while frames still arrive late: either the display sets the pace or the timer is wrong.
+        // Hand over to the interval logic, whose cuts tell the two apart.
+        doubt = raf > 1.35 * T && g < 1.1 * want ? doubt + 1 : 0;
+        if (doubt >= 4) { mode = 'raf'; verifying = true; doubt = 0; ref = good = null; clear(); return scale; }
+        // a reading that does not fall when the resolution does is not measuring this work
+        if (cut && g < cut.g * .92) cut = { g, scale };
+        else if (cut && scale < cut.scale * .85) { mode = 'raf'; hasTimer = false; cut = ref = good = null; clear(); return scale; }
+        if (ratio < .88) { cut = cut || { g, scale }; set(scale * Math.max(.5, Math.sqrt(ratio) * .97), 12); }
+        else { cut = null; if (ratio > 1.3 && scale < 1) set(scale * Math.min(1.25, Math.sqrt(ratio) * .97), 12); else clear(); }
+        return scale;
+      }
+
+      if (rafN < 30 && (rafN < 4 || rafSum < 600)) return scale;  // frame intervals only; judge on 30 frames or 0.6 s, whichever comes first
+      const avg = rafSum / rafN;
+      if (T > T60 * 1.05 && avg < T * .85) T = Math.max(T60, avg * 1.04);              // the pace picked up again
+      const slow = avg > T * 1.15; limbo = !slow && avg > T * 1.05 ? limbo + 1 : 0;
+      if (slow || limbo >= 3) {
+        const held = good && good.scale <= scale && avg < T * 1.5;   // this resolution, or one just below it, kept pace a moment ago
+        ceiling = scale - .02; ceilingUntil = now + hold; hold = Math.min(hold * 2, 240000); failed = true; limbo = 0;
+        if (held) { const to = good.scale < scale ? good.scale : scale - .06; ref = good = null; set(to, 20); }   // marginal: step back and stay under it for a while
+        else {                                                    // a run of cuts, judged against where it began
+          if (!ref) ref = { avg, scale };
+          const deep = scale <= ref.scale * .52 || scale <= MIN;
+          if (deep && avg > ref.avg * .9 && avg > T60 * 2.6) { ref = { avg, scale }; clear(); }   // nothing caps frames below ~23 fps: this is overload, so stay low
+          else if (deep && avg > ref.avg * .9) {                  // half the resolution bought nothing: the display sets this pace
+            T = Math.max(T, avg * 1.04); const back = ref.scale; ref = good = null; ceilingUntil = 0;
+            if (verifying) { verifying = false; mode = 'gpu'; }   // …so the timer was telling the truth
+            set(back, 20); }
+          else { if (deep) ref = { avg, scale };
+            if (verifying && avg < ref.avg * .8) verifying = false, hasTimer = false;   // cutting helped although the timer saw room: stop trusting it
+            good = null; set(scale * Math.min(.9, Math.max(.6, Math.sqrt(T / avg) * .95)), 20); }
+        }
+      } else if (limbo === 0) {
+        ref = null; if (verifying) { verifying = false; mode = hasTimer ? 'gpu' : 'raf'; }
+        good = { scale }; const up = Math.min(now < ceilingUntil ? ceiling : 1, scale + (failed ? .04 : .1));
+        if (scale < 1 && q(up) > scale) set(up, 20); else clear();
+      } else clear();
+      return scale;
+    } };
+}
+/*GOV-END*/
+
+/* GPU time of a whole frame, where EXT_disjoint_timer_query_webgl2 exists. One query in flight at a time. */
+const tq = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+let tqQuery = null, tqOpen = false;
+function gpuBegin(){ if (tq && !tqQuery) { tqQuery = gl.createQuery(); gl.beginQuery(tq.TIME_ELAPSED_EXT, tqQuery); tqOpen = true; } }
+function gpuEnd(){ if (tqOpen) { gl.endQuery(tq.TIME_ELAPSED_EXT); tqOpen = false; } }
+function gpuPoll(){ if (!tqQuery || tqOpen || !gl.getQueryParameter(tqQuery, gl.QUERY_RESULT_AVAILABLE)) return null;
+  const ms = gl.getParameter(tq.GPU_DISJOINT_EXT) ? null : gl.getQueryParameter(tqQuery, gl.QUERY_RESULT) / 1e6;
+  gl.deleteQuery(tqQuery); tqQuery = null; return ms; }
+const gov = makeGovernor(isPhone ? .6 : .72, !!tq);
+
+/* ───────────────────────────── readouts & controls ───────────────────────────── */
+const fmt = (v, n) => v.toFixed(n);
+function readouts(th){
+  const a = P.spin;
+  $('fHor').textContent = `r = ${fmt(rHorizon(a), 3)} M`;
+  $('fPh').textContent = `r = ${fmt(rPhoton(a), 3)} M`;
+  $('fIsco').textContent = `r = ${fmt(rIsco(a), 3)} M`;
+  const mins = diskTime * 21.2 / 60;                           // GM/c³ for Sagittarius A* ≈ 21.2 s
+  $('fClock').textContent = `${Math.floor(diskTime).toLocaleString('en-US')} M · ${mins < 90 ? fmt(mins, 0) + ' min' : fmt(mins/60, 1) + ' h'} at Sgr A*`;
+  const rays = accum.w * accum.h * fpsEma;
+  $('perf').innerHTML = `<b>${fmt(fpsEma, fpsEma < 9.5 ? 1 : 0)}</b> fps<span class="wide"> · <b>${accum.w}×${accum.h}</b></span><br><span class="wide">${resMode === 'auto' ? `auto <b>${Math.round(100 * accum.w / canvas.width)}%</b> · ` + (gov.gpuMs != null ? `<b>${fmt(gov.gpuMs, 1)}</b> ms gpu · ` : '') : ''}<b>${rays >= 1e6 ? fmt(rays/1e6, 1) + ' M' : fmt(rays/1e3, 0) + ' k'}</b> rays / s</span>`;
+  const inc = th * 180 / Math.PI;
+  if (fall) { const r = ksR(fall.x, a), gtt = -metric(fall.x, a, -1)[0][0], gam = gtt > 0 ? -fall.pt / Math.sqrt(gtt) : 0;
+    // what a clock back home is seen to do, looking straight back: the frequency at which its light arrives
+    let home = ''; if (fall.u) { const d = Math.hypot(fall.x[0], fall.x[1], fall.x[2]), T = tetrad(fall.x, a, [fall.x.map(v => v / d)], -1, fall.u), en = -(T[0][0] - T[1][0]); if (en > 0) home = ` · home clocks seen <b>×${fmt(1 / en, 2)}</b>`; }
+    const mins = fall.tau * 21.2 / 60;
+    $('cam').innerHTML = `falling · <b>r = ${fmt(r, r < 10 ? 2 : 1)} M</b> · ${r < rHorizon(a) ? '<b>inside the horizon</b>' : gam > 1 ? `<b>${fmt(Math.sqrt(1 - 1/(gam*gam)), 2)} c</b>` : '<b>inside the ergosphere</b>'}<br>your watch <b>${fmt(mins, mins < 10 ? 1 : 0)} min</b>${home}<span class="hint${fall.looked ? ' gone' : ''}">drag to look around · scroll to widen the view</span>`; }
+  else $('cam').innerHTML = `observer <b>r = ${fmt(cam.d, 1)} M</b> · inclination <b>${fmt(inc > 90 ? 180 - inc : inc, 0)}°</b>${inc > 90 ? ' (below)' : ''}<span class="hint${lastInput > 0 ? ' gone' : ''}">drag to orbit · scroll or pinch to zoom</span>`;
+  const c = blackbody(P.temp * .6).map(v => Math.round(255 * Math.pow(.25 + .75*v, 1/2.2)));
+  document.documentElement.style.setProperty('--glow', `rgb(${c[0]},${c[1]},${c[2]})`);
+}
+const touch = () => { lastInput = performance.now(); if (tour.on) { tourEnd(true); hush(); } };
+/* Let go. The observer is handed to the falling chart at the same event (same r and latitude, azimuth turned by the
+   difference of the two twists) and given the speed of something dropped from far away, eased in over the first moments. */
+function startFall(){ const a = P.spin; pendingFall = false;
+  if (Math.abs(Math.cos(cam.th)) < .15) { goal.th = cam.th < Math.PI/2 ? 1.405 : Math.PI - 1.405; pendingFall = true; tweening = 0; return; }   // not down the plane of the disk
+  const o = [cam.d*Math.sin(cam.th)*Math.cos(cam.ph), cam.d*Math.sin(cam.th)*Math.sin(cam.ph), cam.d*Math.cos(cam.th)], r = ksR(o, a), t = 2 * twist(r, a), c = Math.cos(t), sn = Math.sin(t);
+  const x = [c*o[0] - sn*o[1], sn*o[0] + c*o[1], o[2]], d = Math.hypot(x[0], x[1], x[2]), T = tetrad(x, a, [x.map(v => -v / d)], -1);
+  const v = Math.sqrt(2 / r), g = 1 / Math.sqrt(1 - v*v), u = T.up[0].map((q, i) => g * (q + v * T.up[1][i])), pl = lower(metric(x, a, -1), u), dh = Math.sqrt(1 - a*a);
+  fall = { x, p:pl.slice(1), pt:pl[0], k:0, end:0, abort:false, rEnd:Math.max(1 - .5 * dh, .45 * (1 + dh)), saved:Object.assign({}, goal), tau:0, u:null };
+  // what the ride passes on the way down, outermost first. Two that fall almost together are told as one.
+  const rh = 1 + dh, ri = rIsco(a), rp = rPhoton(a), ms = [[8, 'Half the speed of light', 'And still speeding up. Look back: the sky behind you is closing in.'], [ri, 'Last stable orbit', 'Inside here nothing can keep circling. Gas falls the rest of the way.']];
+  if (rp - rh > .3 && ri - rp > .3) ms.push([rp, 'Photon orbit', 'At this distance light itself can circle the hole.']);
+  ms.push([rh, 'Event horizon', 'You are through. Nothing that happens from here on can be seen from outside.'], [.5 * (rh + fall.rEnd), ...(a > .3 ? ['The inner horizon', 'Just ahead, this solution stops being trustworthy. The ride ends here.'] : ['The singularity', 'Just ahead, the equations give out. The ride ends here.'])]);
+  fall.ms = ms.filter(m => m[0] < r - 1 || m[0] < rh); fall.hold = 0; setMarks(false); say('Letting go', 'Free fall, starting from rest. Drag to look around on the way down.', 4.5);
+  S = -1; fovG = 62; G.spin = P.spin; $('spin').disabled = true; $('bFall').textContent = 'Back to orbit'; $('bFall').setAttribute('aria-pressed', 'true'); clearPreset(); gov.reset(); }
+function endFall(){ if (!fall) return; Object.assign(goal, fall.saved); cam.d = Math.min(goal.d * 1.5, 90); cam.th = goal.th - .1; cam.ph = goal.ph; fall = null; S = 1; tweening = 5;
+  look.yaw = look.pitch = look.yawG = look.pitchG = 0; fov = fovG = 46; flash = 1; fresh = true; dirty = 2;
+  $('spin').disabled = false; $('bFall').textContent = 'Fall in'; $('bFall').setAttribute('aria-pressed', 'false'); gov.reset(); hush();
+  if (tour.finale) { tour.finale = false; if (innerWidth > 640) setRail(true); say('Your turn', 'Drag to orbit and scroll to zoom. Everything else is in the panel.', 6); } }
+/* one frame of the fall: move the observer along its geodesic and return its four-velocity. Proper time runs slower on
+   screen the nearer the hole, or the last stretch, a fraction of a second at this scale, would be over in a blink. */
+function fallStep(dt, a){ const F = fall; let g = geoRhs(F.x, F.p, F.pt, a, -1);
+  if (!paused && !F.end) { const rh = rHorizon(a), near = Math.min(1, Math.max(0, (g.r / rh - 1.25) / 2.3));   // slower again by the hole, so each milestone can be read
+    let slow = 1; if (F.hold > 0) { slow = 1 - .78 * Math.min(1, (3.4 - F.hold) / .3, F.hold / .7); F.hold -= dt; }   // and slow motion at each milestone, long enough to read it
+    const tau = dt * 11 * P.rate * Math.min(1, Math.pow(g.r / 12, 1.5)) * (.3 + .7 * near * near * (3 - 2 * near)) * slow, n = Math.min(48, Math.max(1, Math.ceil(tau / (.03 * Math.pow(g.r, 1.5)))));
+    for (let i = 0; i < n; i++) geoStep(F, tau / n, a);
+    F.k = Math.min(1, F.k + dt / 1.8); g = geoRhs(F.x, F.p, F.pt, a, -1); F.tau += tau;
+    if (F.ms.length && g.r < F.ms[0][0] && F.hold < 1.2) { const m = F.ms.shift(); say(m[1], m[2], 4.4); F.hold = 3.4; }
+    if (g.r < F.rEnd || !(g.r > 0)) F.end = 1e-6; }
+  if (F.end) { F.end += dt / (F.abort ? .4 : 1.3); flash = Math.min(1, F.end); $('flash').style.background = F.abort ? '#000' : '#fff'; if (F.end >= 1) { endFall(); return null; } }
+  let u = [g.ut, g.dx[0], g.dx[1], g.dx[2]];
+  if (F.k < 1) { const m = metric(F.x, a, -1), e = F.k * F.k * (3 - 2 * F.k); u = u.map((q, i) => e * q + (i ? 0 : (1 - e) / Math.sqrt(-m[0][0]))); const n = Math.sqrt(-dot4(m, u, u)); u = u.map(q => q / n); }
+  return u; }
+const toggleFall = () => { if (fall) { if (!fall.end) { fall.end = 1e-6; fall.abort = true; } } else if (pendingFall) pendingFall = false; else startFall(); touch(); };
+/* captions: one line of words under the picture, centred under the hole and kept clear of the panel */
+let capLeft = 0;                 // seconds, counted in the frame loop's own time so the words keep step with the tour on a slow machine
+function say(title, text, secs, foot){ $('capT').textContent = title; $('capS').textContent = text; $('capF').textContent = foot || ''; $('capF').hidden = !foot;
+  const c = $('cap'), w = innerWidth;
+  if (w > 640) { const cx = w * (.5 + shiftDrawn), lo = !rail.classList.contains('closed') && !$('hud').classList.contains('hidden') ? rail.getBoundingClientRect().right + 14 : 16;
+    const mw = Math.max(240, Math.min(560, w - lo - 16)), half = mw / 2; c.style.maxWidth = mw + 'px'; c.style.left = Math.min(Math.max(cx, lo + half), w - 16 - half) + 'px'; }
+  else { c.style.left = ''; c.style.maxWidth = ''; }
+  c.classList.toggle('top', marksOn);
+  c.classList.add('on'); capLeft = secs; }
+function hush(){ $('cap').classList.remove('on'); capLeft = 0; }
+
+/* The tour: the page plays itself until someone touches it. Shots are cut together through black; inside a shot the
+   camera only eases in or out, and the idle orbit carries it round. The last shot lets go. */
+const SHOTS = [
+  { secs:8,  set:'edge',  d:[58, 50],   th:1.30,  title:'A spinning black hole', text:'Every pixel is a ray of light, followed backwards through the hole’s gravity.' },
+  { secs:10, set:'edge',  d:[39, 39],   th:1.365, marks:true, title:'Bent light', text:'Gravity bends the disk’s light around the hole, so you see its far side and its underside at once.' },
+  { secs:7,  set:'pole',  d:[45, 42],   th:.34,   title:'From above', text:'The inner gas circles at half the speed of light. The side coming toward you shines brighter.' },
+  { secs:13, set:'edge',  d:[46, 46],   th:1.47,  star:true, title:'A star passes behind', text:'Its light takes both ways round the hole, and for a moment the star becomes a ring.' },
+  { secs:7,  set:'close', d:[8.6, 7.6], th:1.30,  title:'The inner edge', text:'Closer than this, nothing can stay in orbit.' },
+  { secs:5,  set:'edge',  d:[39, 39],   th:1.365, fall:true, title:'Now let go', text:'Fall in, and look around on the way down.' },
+];
+const tour = { on:false, i:0, t:0, dip:0, next:null, finale:false };
+function tourShot(i){ const sh = SHOTS[i], p = PRESETS[sh.set]; tour.i = i; tour.t = 0;
+  P.spin = G.spin = p.spin; P.temp = G.temp = p.temp; P.beam = G.beam = p.beam; cam.d = goal.d = sh.d[0]; cam.th = goal.th = sh.th; tweening = 0; fresh = true; dirty = 2;
+  star.drive = sh.star ? -.5 : null; syncSliders(); clearPreset(); setMarks(!!sh.marks);
+  say(sh.title, sh.text, sh.secs - 1, `tour ${i + 1} / ${SHOTS.length} · touch anything to take over`); }
+function tourStart(){ if (fall) { endFall(); flash = 0; } pendingFall = false; tour.finale = false; lastInput = -1e9;
+  if (paused) setPaused(false); setRail(false); $('hud').classList.add('touring'); $('bTour').setAttribute('aria-pressed', 'true');
+  if (tour.on || frame > 2) { tour.on = true; tour.next = 0; } else { tour.on = true; tour.next = null; tourShot(0); } }
+function tourEnd(open){ if (!tour.on) return; tour.on = false; tour.next = null; star.drive = null; $('bTour').setAttribute('aria-pressed', 'false');
+  if (SHOTS[tour.i].marks) setMarks(false);
+  $('hud').classList.remove('touring'); if (open && innerWidth > 640) setRail(true); }
+function tourStep(dt){
+  if (!tour.on) { tour.dip = Math.max(0, tour.dip - dt / .5); return; }
+  if (tour.next != null) { tour.dip = Math.min(1, tour.dip + dt / .4); if (tour.dip >= 1) { const n = tour.next; tour.next = null; tourShot(n); } return; }
+  const sh = SHOTS[tour.i], u = Math.min(1, (tour.t += dt) / sh.secs); tour.dip = Math.max(0, tour.dip - dt / .6);
+  cam.d = goal.d = sh.d[0] + (sh.d[1] - sh.d[0]) * u * (2 - u);
+  if (sh.star) { const v = 2 * u - 1; star.drive = .5 * Math.sign(v) * Math.pow(Math.abs(v), 2.6); }   // in from one side, lingering dead behind, out the other
+  if (sh.fall) { if (tour.t > 2.2) { tourEnd(false); tour.finale = true; startFall(); } return; }
+  if (tour.t > sh.secs - .4) tour.next = tour.i + 1; }
+
+/* Labels. Each names something in the picture and has to sit on it, wherever the camera is. So the page asks the same
+   question the renderer does: it follows a few rays from the camera, in doubles, and sees what each one meets. */
+const view = {}; let marksOn = false, marksKey = '', marksJob = null;
+function setMarks(v){ marksOn = v; $('lab').checked = v; marksKey = ''; marksJob = null; if (!v) $('marks').classList.remove('on'); }
+function castRay(qx, qy, through){        // through: look past the near side of the disk, as the eye does through its gaps
+  const V = view, a = V.a, E = V.E, nl = Math.hypot(1, qx, qy), n = [1/nl, qx/nl, qy/nl], pc = [0,1,2,3].map(i => E[0][i] - n[0]*E[1][i] - n[1]*E[2][i] - n[2]*E[3][i]);
+  let x = V.pos.slice(), p = pc.slice(1); const pt = pc[0], rh = rHorizon(a), rin = Math.max(.80 * rIsco(a), 1.045 * rPhoton(a)), add = (u, v, c) => [u[0] + c*v[0], u[1] + c*v[1], u[2] + c*v[2]];
+  for (let i = 0; i < 400; i++) { const k1 = geoRhs(x, p, pt, a, 1), r = k1.r, len = Math.hypot(k1.dx[0], k1.dx[1], k1.dx[2]);
+    if (r < 1.03 * rh || !(len < 1e6)) return { kind:'in' };
+    if (r > 70 && x[0]*k1.dx[0] + x[1]*k1.dx[1] + x[2]*k1.dx[2] < 0) return { kind:'out' };
+    const h = -Math.min(r * Math.min(.3, .05 + .02 * r), .25 + Math.abs(x[2]) * 1.5) / len;
+    const k2 = geoRhs(add(x, k1.dx, .5*h), add(p, k1.dp, .5*h), pt, a, 1), k3 = geoRhs(add(x, k2.dx, .5*h), add(p, k2.dp, .5*h), pt, a, 1), k4 = geoRhs(add(x, k3.dx, h), add(p, k3.dp, h), pt, a, 1);
+    const xn = [0,1,2].map(j => x[j] + h/6 * (k1.dx[j] + 2*k2.dx[j] + 2*k3.dx[j] + k4.dx[j]));
+    if (x[2] * xn[2] < 0) { const t = x[2] / (x[2] - xn[2]), c = add(x, add(xn, x, -1), t), rc = ksR(c, a);
+      if (rc > rin && rc < 22) { const hit = { kind:'disk', r:rc, top:(x[2] > 0) === (V.pos[2] > 0), far:c[0]*V.pos[0] + c[1]*V.pos[1] < 0, toward:-c[1] * (V.pos[0] - c[0]) + c[0] * (V.pos[1] - c[1]) > 0 };
+        if (!(through && hit.top && !hit.far)) return hit; } }
+    p = [0,1,2].map(j => p[j] + h/6 * (k1.dp[j] + 2*k2.dp[j] + 2*k3.dp[j] + k4.dp[j])); x = xn; }
+  return { kind:'out' }; }
+/* the first stretch along one direction on the screen where rays meet what `want` asks for: [from, to], in units of the focal length */
+function scanRays(ang, lo, hi, n, want, through){ const c = Math.cos(ang), sn = Math.sin(ang); let a0 = -1, a1 = -1, last = null;
+  for (let i = 0; i <= n; i++) { const q = lo + (hi - lo) * i / n, hit = castRay(q * c, q * sn, through); if (want(hit)) { if (a0 < 0) a0 = q; a1 = q; last = hit; } else if (a0 >= 0) break; }
+  return a0 < 0 ? null : { a:a0, b:a1, hit:last }; }
+function marksStep(th){ const V = view, box = $('marks');
+  if (!V.ok || $('hud').classList.contains('hidden')) { box.classList.remove('on'); marksKey = ''; return; }
+  const d = Math.hypot(V.pos[0], V.pos[1], V.pos[2]), key = [Math.round(th * 250), Math.round(Math.log(d) * 60), V.a.toFixed(3), Math.round(V.cx / 3), Math.round(V.cy / 3), Math.round(V.f / 4), P.beam > .5, rail.classList.contains('closed')].join();
+  if (key !== marksKey && !marksJob) { marksKey = key; marksJob = { i:0, d, got:{} }; }
+  if (!marksJob) return;
+  // one search a frame, so the picture never stutters for the labels' sake
+  const J = marksJob, u = 1 / J.d, up = Math.PI / 2, G = J.got, isIn = h => h.kind === 'in';
+  switch (J.i++) {
+    case 0: G.sh = scanRays(up, 0, 9 * u, 30, isIn); break;
+    case 1: G.ring = scanRays(.7, 0, 9 * u, 30, isIn); break;
+    case 2: G.far = G.sh && scanRays(up, G.sh.b + .15 * u, G.sh.b + 9 * u, 30, h => h.kind === 'disk' && h.far && h.top); break;
+    case 3: G.under = scanRays(-up, 2 * u, 12 * u, 30, h => h.kind === 'disk' && !h.top, true); break;
+    case 4: G.left = scanRays(Math.PI, 4.5 * u, 12 * u, 20, h => h.kind === 'disk' && h.r > 4 && h.r < 12); break;
+    case 5: G.right = scanRays(0, 4.5 * u, 12 * u, 20, h => h.kind === 'disk' && h.r > 4 && h.r < 12); break;
+    default: marksJob = null; drawMarks(G); } }
+function drawMarks(G){ const V = view, box = $('marks'), small = innerWidth <= 640, k = small ? .62 : Math.min(1, innerWidth / 900), wide = small ? 124 : 184, out = [], lines = [], arch = Math.abs(V.pos[2]) < .55 * Math.hypot(V.pos[0], V.pos[1], V.pos[2]);
+  const lo = innerWidth > 640 && !rail.classList.contains('closed') ? rail.getBoundingClientRect().right + 10 : 8, hi = innerWidth - 8;
+  // q, ang: where the thing is. (ox, oy): where its name goes, in pixels from there. side: which edge of the name faces the anchor.
+  const put = (q, ang, ox, oy, side, title, text) => { const x = V.cx + q * Math.cos(ang) * V.f, y = V.cy - q * Math.sin(ang) * V.f; let tx = x + ox * k, ty = y + oy * k;
+    if ((side === 'r' && tx - wide < lo) || (side === 'l' && tx + wide > hi)) { tx = x; ty = y + (oy < 0 ? -64 : 64) * k; side = oy < 0 ? 'b' : 't'; }   // no room beside it: put the name above or below
+    if (side === 'b' || side === 't' || side === 'c') tx = Math.min(Math.max(tx, lo + wide / 2), hi - wide / 2);
+    out.push(`<div class="mark" style="left:${tx.toFixed(1)}px;top:${ty.toFixed(1)}px;transform:translate(${side === 'l' ? '0' : side === 'r' ? '-100%' : '-50%'},${side === 't' ? '0' : side === 'b' ? '-100%' : '-50%'})"><b>${title}</b>${text}</div>`);
+    if (ox || oy) lines.push(`<line x1="${x.toFixed(1)}" y1="${y.toFixed(1)}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.5"/>`); };
+  const mid = s => .5 * (s.a + s.b), dop = P.beam > .5, side = s => s.hit.toward ? ['Coming toward you', dop ? 'Brighter and bluer' : 'Would be brighter, with Doppler up'] : ['Moving away', dop ? 'Dimmer and redder' : 'Would be dimmer, with Doppler up'];
+  if (G.sh && G.sh.b * V.f > 46) put(.45 * G.sh.b, Math.PI / 2, 0, 0, 'c', 'Shadow', 'Light from here fell in');
+  if (G.ring) put(G.ring.b, .7, 96, -74, 'l', 'Photon ring', 'Light that circled the hole first');
+  if (G.far && arch) put(mid(G.far), Math.PI / 2, -40, -78, 'b', 'Far side of the disk', 'Its light bends over the top');
+  if (G.under && arch) put(mid(G.under), -Math.PI / 2, 46, 62, 't', 'Underside of the disk', 'Seen from behind, underneath');
+  if (G.left) put(mid(G.left), Math.PI, -60, 74, 'r', ...side(G.left));
+  if (G.right) put(mid(G.right), 0, 70, 66, 'l', ...side(G.right));
+  box.innerHTML = `<svg>${lines.join('')}</svg>` + out.join(''); box.classList.add('on'); }
+
+const setStats = v => { $('perf').hidden = !v; $('stat').checked = v; };
+function resetAll(){ tourEnd(true); hush(); if (fall) { endFall(); $('flash').style.background = '#000'; } pendingFall = false; const p = PRESETS.edge;
+  Object.assign(G, { spin:p.spin, temp:p.temp, beam:p.beam, rate:1, expo:0, spot:1, grid:0, star:1 }); P.grid = 0; goal.d = p.d; goal.th = p.th; tweening = 3; dirty = 2;
+  $('spot').checked = true; $('grid').checked = false; $('starSw').checked = true; auto = !reduceMotion; $('auto').checked = auto; setMarks(false); setStats(false); setPaused(false);
+  resMode = 'auto'; document.querySelectorAll('.seg button').forEach(o => o.setAttribute('aria-pressed', o.dataset.res === 'auto' ? 'true' : 'false')); gov.reset();
+  document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.preset === 'edge' ? 'true' : 'false')); syncSliders(); touch(); }
+const clampCam = () => { goal.th = Math.min(Math.max(goal.th, .04), Math.PI - .04); goal.d = Math.min(Math.max(goal.d, 3.4), 90); };
+const clearPreset = () => document.querySelectorAll('.chip').forEach(b => b.setAttribute('aria-pressed', 'false'));
+
+const sliders = {
+  spin: { get:() => G.spin, set:v => G.spin = v, show:v => v.toFixed(3) },
+  temp: { get:() => uOfTemp(G.temp), set:v => G.temp = tempOf(v), show:v => Math.round(tempOf(v) / 50) * 50 + ' K' },
+  beam: { get:() => G.beam, set:v => G.beam = v, show:v => v >= .995 ? 'physical' : v <= .005 ? 'off' : Math.round(v*100) + '%' },
+  rate: { get:() => G.rate, set:v => G.rate = v, show:v => v < .01 ? 'frozen' : v.toFixed(2) + '×' },
+  expo: { get:() => G.expo, set:v => G.expo = v, show:v => (v > 0 ? '+' : '') + v.toFixed(1) + ' EV' },
+};
+function syncSliders(){ for (const id in sliders) { const s = sliders[id], el = $(id); el.value = s.get(); $(id + 'Out').textContent = s.show(+el.value); } }
+for (const id in sliders) $(id).addEventListener('input', e => { sliders[id].set(+e.target.value); $(id + 'Out').textContent = sliders[id].show(+e.target.value); if (id !== 'expo' && id !== 'rate') clearPreset(); touch(); dirty = 2; });
+$('spot').addEventListener('change', e => { G.spot = e.target.checked ? 1 : 0; });
+$('grid').addEventListener('change', e => { G.grid = P.grid = e.target.checked ? 1 : 0; dirty = 2; });
+$('starSw').addEventListener('change', e => { G.star = e.target.checked ? 1 : 0; });
+$('lab').addEventListener('change', e => { setMarks(e.target.checked); touch(); if (e.target.checked && innerWidth <= 640) setRail(false); });
+$('stat').addEventListener('change', e => setStats(e.target.checked));
+$('bTour').addEventListener('click', () => { if (tour.on) touch(); else tourStart(); });
+$('bReset').addEventListener('click', resetAll);
+const setKeys = v => { $('keys').hidden = !v; };
+$('bKeys').addEventListener('click', () => setKeys(true)); $('keys').addEventListener('click', () => setKeys(false));
+$('auto').checked = auto; $('auto').addEventListener('change', e => { auto = e.target.checked; lastInput = -1e9; });
+document.querySelectorAll('.chip').forEach(b => b.addEventListener('click', () => { const p = PRESETS[b.dataset.preset]; if (fall) { endFall(); $('flash').style.background = '#000'; } pendingFall = false;
+  G.spin = p.spin; G.temp = p.temp; G.beam = p.beam; goal.d = p.d; goal.th = p.th; tweening = 3.5; gov.reset(); clearPreset(); b.setAttribute('aria-pressed', 'true'); syncSliders(); touch(); }));
+document.querySelectorAll('.seg button').forEach(b => b.addEventListener('click', () => { resMode = b.dataset.res; gov.reset();
+  document.querySelectorAll('.seg button').forEach(o => o.setAttribute('aria-pressed', o === b ? 'true' : 'false')); }));
+const setPaused = v => { paused = v; $('bPause').setAttribute('aria-pressed', v ? 'true' : 'false'); $('bPause').setAttribute('aria-label', v ? 'Resume' : 'Pause'); };
+$('bPause').addEventListener('click', () => setPaused(!paused));
+$('bFall').addEventListener('click', toggleFall);
+$('bFull').addEventListener('click', () => { const el = document.documentElement; (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen ? el.requestFullscreen() : Promise.reject()).catch(() => { $('bFull').disabled = true; $('bFull').title = 'Full screen is not available here'; }); });
+const setHidden = v => { $('hud').classList.toggle('hidden', v); $('bShow').hidden = !v; };
+$('bHide').addEventListener('click', () => setHidden(true)); $('bShow').addEventListener('click', () => setHidden(false));
+const rail = $('rail'); const setRail = open => { rail.classList.toggle('closed', !open); $('railHead').setAttribute('aria-expanded', open ? 'true' : 'false'); };
+$('railHead').addEventListener('click', () => { const open = rail.classList.contains('closed'); if (tour.on) touch(); setRail(open); });
+rail.addEventListener('pointerdown', e => { if (tour.on && !e.target.closest('#bTour, #railHead')) touch(); }, true);   // any use of the panel takes over from the tour
+if (innerWidth <= 640) setRail(false);
+
+/* pointer, wheel and keyboard camera */
+const ptrs = new Map(); let pinch = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); canvas.classList.add('dragging'); pinch = 0; tweening = 0; touch(); });
+canvas.addEventListener('pointermove', e => { const p = ptrs.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0], dy = e.clientY - p[1]; p[0] = e.clientX; p[1] = e.clientY; touch();
+  if (fall) { fall.looked = true; const s = 2.2 * Math.tan(.5 * fov * Math.PI / 180) / Math.min(canvas.clientHeight, canvas.clientWidth / 1.18); look.yawG -= dx * s; look.pitchG = Math.max(-1.5, Math.min(1.5, look.pitchG + dy * s)); return; }
+  if (ptrs.size === 1) { const s = 3.2 / Math.min(canvas.clientWidth, canvas.clientHeight * 1.4); goal.ph -= dx * s; goal.th -= dy * s; clearPreset(); }
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()], d = Math.hypot(a[0]-b[0], a[1]-b[1]); if (pinch > 0) goal.d *= pinch / d; pinch = d; }
+  clampCam(); });
+const letGo = e => { ptrs.delete(e.pointerId); pinch = 0; if (!ptrs.size) canvas.classList.remove('dragging'); };
+canvas.addEventListener('pointerup', letGo); canvas.addEventListener('pointercancel', letGo);
+canvas.addEventListener('wheel', e => { e.preventDefault(); if (fall) { fovG = Math.max(30, Math.min(120, fovG * Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 16 : 1))) * .0016))); touch(); return; }
+  goal.d *= Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 16 : 1))) * .0016); clampCam(); touch(); }, {passive:false});
+addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (!$('keys').hidden) { setKeys(false); e.preventDefault(); return; }
+  if (e.target.matches('input,button') && (e.key === ' ' || e.key === 'Enter' || e.key.startsWith('Arrow'))) return; let used = true;
+  if (fall && e.key.startsWith('Arrow')) { if (e.key === 'ArrowLeft') look.yawG -= .12; else if (e.key === 'ArrowRight') look.yawG += .12; else look.pitchG = Math.max(-1.5, Math.min(1.5, look.pitchG + (e.key === 'ArrowUp' ? .1 : -.1))); e.preventDefault(); touch(); return; }
+  switch (e.key) { case 'ArrowLeft': goal.ph -= .08; break; case 'ArrowRight': goal.ph += .08; break; case 'ArrowUp': goal.th -= .06; break; case 'ArrowDown': goal.th += .06; break;
+    case '+': case '=': goal.d *= .92; break; case '-': case '_': goal.d *= 1.08; break; case ' ': setPaused(!paused); break; case 'h': case 'H': setHidden(!$('hud').classList.contains('hidden')); break;
+    case 'f': case 'F': toggleFall(); break; case 'l': case 'L': setMarks(!marksOn); break; case 'r': case 'R': resetAll(); break; case 'p': case 'P': setStats($('perf').hidden); break;
+    case 't': case 'T': if (!tour.on) { tourStart(); e.preventDefault(); return; } break; case '?': case '/': setKeys(true); e.preventDefault(); return;
+    case 'Shift': case 'Tab': case 'Escape': return; default: used = false; }
+  if (used) { e.preventDefault(); clampCam(); touch(); } });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); fail('The graphics context was lost. Reload the page to restart the render.'); });
+
+/* ───────────────────────────── boot ───────────────────────────── */
+syncSliders();
+(function boot(){
+  if (!Object.values(progs).every(ready)) return void requestAnimationFrame(boot);
+  try { for (const k in progs) check(progs[k], k); bake(); }
+  catch (err) { fail('The shaders failed to compile on this GPU.', String(err.message || err)); return; }
+  if (autoplay) tourStart();
+  requestAnimationFrame(t => { last = t; step(t); requestAnimationFrame(() => veil.classList.add('done')); });
+})();
+})();
+</script>
+
+</body></html>
