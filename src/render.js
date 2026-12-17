@@ -5,12 +5,25 @@ layout(location=1) in vec3 tint;
 layout(location=2) in vec3 meta;
 uniform vec2 res;
 uniform mat3 basis;
+uniform vec3 lens;
 uniform vec3 target;
 uniform float d,clock,stretch,drift,gain;
 out vec3 rgb;
 out float soft;
 void main(){
  vec3 p=pos;
+ // Resolve a small, repeatable association around each distant stellar sample.
+ // Use a stable integer hash so zooming back reveals exactly the same neighbours.
+ float reveal=1.;
+ if(gl_InstanceID>0){
+   if(meta.z==9.||meta.x>13.){gl_Position=vec4(3.,3.,0.,1.);gl_PointSize=1.;rgb=vec3(0.);soft=0.;return;}
+   uint id=uint(gl_VertexID)*19u+uint(gl_InstanceID);
+   uvec3 h=id*uvec3(2654435761u,2246822519u,3266489917u);
+   h=(h^(h>>16u))*2246822519u;
+   float threshold=2.+float(gl_InstanceID)*1.5;
+   reveal=smoothstep(threshold,threshold+3.,lens.x);
+   p+=(vec3(h&65535u)/65535.-.5)*vec3(.037,.009,.037);
+ }
  float a=meta.y*clock;
  p.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*p.xz;
  if(meta.z!=9.){
@@ -24,12 +37,18 @@ void main(){
  vec3 q=(p-target)*basis;
  q.z+=d;
  float f=1.08*min(res.x,res.y);
- gl_Position=vec4(2.*q.xy*f/res,0.,q.z);
+ gl_Position=vec4(2.*(q.xy-lens.yz*q.z)*f*lens.x/res,0.,q.z);
  if(q.z<.001||any(greaterThan(abs(gl_Position.xy),vec2(q.z*1.35))))gl_Position=vec4(3.,3.,0.,1.);
  soft=step(13.,meta.x);
  float zoom=meta.z==9.?1.:clamp(2.65/max(q.z,.01),.55,4.);
- gl_PointSize=clamp(meta.x*zoom*max(.65,f/820.),1.,145.);
+ // Keep stellar cores compact. Increase gas footprint more slowly than angular size.
+ float magnify=mix(pow(lens.x,.21),pow(lens.x,.58),soft);
+ gl_PointSize=clamp(meta.x*zoom*max(.65,f/820.)*magnify,1.6,145.);
  rgb=tint*(meta.z==9.?1.:gain)*mix(1.,.4,soft);
+ if(gl_InstanceID>0){
+   gl_PointSize=clamp(gl_PointSize*.38,1.6,5.);
+   rgb*=.46*reveal;
+ }
 }`;
 const fragment=`#version 300 es
 precision highp float;
@@ -47,6 +66,7 @@ precision highp float;
 uniform sampler2D scene;
 uniform vec2 res;
 uniform mat3 basis;
+uniform vec3 lens;
 uniform vec3 target,base;
 uniform float d,clock,shadow;
 uniform int mode;
@@ -63,6 +83,7 @@ float noise(vec3 p){
 }
 void main(){
  vec2 uv=gl_FragCoord.xy/res,p=(gl_FragCoord.xy-.5*res)/(1.08*min(res.x,res.y));
+ p=p/lens.x+lens.yz;
  vec3 color=texture(scene,uv).rgb;
  vec2 h=2./res;
  color+=.073*(texture(scene,uv+h).rgb+texture(scene,uv-h).rgb+
@@ -70,17 +91,25 @@ void main(){
  color+=vec3(.001,.0025,.006)*(1.-.8*length(uv-.5));
  if(mode>0){
  vec3 ray=basis*normalize(vec3(p,1.)),o=target-basis[2]*d;
- float b=dot(o,ray),l=dot(o,o)-b*b;
+ float b=dot(o,ray);vec3 normalOffset=cross(o,ray);float l=dot(normalOffset,normalOffset);
  bool star=mode==2||mode==5;
  if(b<0.&&l<1.){
  vec3 n=normalize(o-ray*(b+sqrt(1.-l)));
  float a=clock*.2;
  vec3 q=n;q.xz=mat2(cos(a),sin(a),-sin(a),cos(a))*q.xz;
  float v=.55*noise(q*5.)+.25*noise(q*13.)+.13*noise(q*41.)+.07*noise(q*115.);
+ // Continuous, world-locked octaves reveal fine terrain at close range.
+ float detail=0.;
+ if(lens.x>1.){
+   detail=smoothstep(1.,5.,lens.x)*(noise(q*245.)-.5);
+   if(lens.x>4.)detail+=.55*smoothstep(4.,16.,lens.x)*(noise(q*820.)-.5);
+   if(lens.x>12.)detail+=.3*smoothstep(12.,45.,lens.x)*(noise(q*2600.)-.5);
+   v+=.072*detail;
+ }
  vec3 albedo=base*(.5+v);
  if(mode==3){
- albedo=mix(vec3(.012,.096,.31),vec3(.14,.32,.12)+v*.16,smoothstep(.49,.51,v));
- albedo=mix(albedo,vec3(.94),smoothstep(.82,.97,abs(n.y))+.6*smoothstep(.55,.72,noise(q*10.)));
+ albedo=mix(vec3(.012,.096,.31)*(1.+.24*detail),vec3(.14,.32,.12)+v*.16+.09*detail,smoothstep(.49,.51,v));
+ albedo=mix(albedo,vec3(.94),smoothstep(.82,.97,abs(n.y))+.6*smoothstep(.55,.72,noise(q*10.)+.12*detail));
  }
  if(mode==4)albedo*=.8+.23*sin(n.y*86.+v*5.);
  vec3 sun=normalize(vec3(-1.,.48,.57));
@@ -88,7 +117,7 @@ void main(){
  if(shadow>0.)light*=smoothstep(.14,.19,length(cross(n-vec3(0.,shadow-1.,1.),sun)));
  color=albedo*(.022+light*1.6);
  if(mode==3||mode==4)color+=vec3(.13,.46,1.)*pow(l,4.)*light;
- if(star)color=base*(.6+2.*pow(v,2.)+noise(q*80.))*(1.6-l);
+ if(star)color=base*(.6+2.*pow(v,2.)+noise(q*80.)+.35*detail)*(1.6-l);
  }else if(b<0.){
  if(star)color+=base*(.36*exp(-3.*(l-1.))+.7*exp(-20.*(l-1.)));
  if(mode==3||mode==4)color+=vec3(.13,.42,.86)*exp(-54.*(l-1.))*.39;
@@ -135,7 +164,7 @@ function renderer(canvas){
   }
   function use({p,u}){
    gl.useProgram(p);gl.uniform2f(u.res,w,h);gl.uniformMatrix3fv(u.basis,false,axes(cam).flat());
-   gl.uniform3fv(u.target,cam.target);gl.uniform1f(u.d,cam.d);gl.uniform1f(u.clock,t);
+   gl.uniform3fv(u.lens,cam.lens);gl.uniform3fv(u.target,cam.target);gl.uniform1f(u.d,cam.d);gl.uniform1f(u.clock,t);
    return u;
   }
   gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
@@ -145,7 +174,9 @@ function renderer(canvas){
   gl.uniform1f(u.drift,o.kind==='pair'?Math.max(-80,-1.25+t*speed*.00003336):-100);
   // A seeded population prefix is representative at every distance.
   const fraction=cam.free?1:Math.max(.12,Math.min(1,5/cam.d));
-  gl.drawArrays(gl.POINTS,0,Math.floor(count*fraction));
+  const disk=['disk','group','pair'].includes(o.kind);
+  const extras=disk?Math.max(0,Math.min(quality<.8?4:8,Math.floor((cam.lens[0]-2)/1.5))):0;
+  gl.drawArraysInstanced(gl.POINTS,0,Math.floor(count*fraction),1+extras);
   gl.disable(gl.BLEND);gl.bindFramebuffer(gl.FRAMEBUFFER,null);u=use(post);
   gl.uniform3fv(u.base,o.color);gl.uniform1f(u.shadow,eclipse?1+.8*Math.sin(t):0);
   gl.uniform1i(u.mode,o.name==='Earth'?3:o.kind==='body'?(o.a>4&&o.e<.1?4:1):o.kind==='star'?2:o.kind==='pulse'?5:0);

@@ -32,3 +32,51 @@ for(let i=0;i<28;i++){
  assert.equal(dom.name.textContent,vm.runInContext('objects['+i+'].name',env));
 }
 console.log('Standalone script initialized and exercised 26 explorer entries with test doubles');
+
+const run=code=>vm.runInContext(code,env);
+const near=(a,b)=>assert(Math.abs(a-b)<1e-7,a+' versus '+b);
+const wheel=deltaY=>dom.sky.onwheel({deltaY,deltaMode:0,clientX:610,clientY:208,preventDefault(){}});
+run("travel(findObject('Milky Way'))");job();
+run('playing=false');
+let now=3000;
+function tick(n){while(n--)frame(now+=16)}
+run('const anchor=filmPoint(610,208,800,600),basis=axes(cam),point=plus(plus(cam.target,basis[0],cam.d*anchor[0]),basis[1],cam.d*anchor[1])');
+for(const dir of [-1,1]){
+ for(let i=0;i<15;i++)wheel(dir*100);
+ for(let i=0;i<90;i++){
+  tick(1);
+  const [x,y]=run('project(point,cam,800,600)');
+  near(x,610);near(y,208);
+ }
+}
+near(run('cam.lens[0]'),1);
+wheel(-100);tick(1);
+const peak=run('cam.lens[0]');
+wheel(100);tick(1);
+assert(run('cam.lens[0]')<peak);
+dom.fit.click();tick(100);
+near(run('cam.lens[0]'),1);
+dom.sky.setPointerCapture=()=>{};
+const touch=(pointerId,clientX,clientY)=>({pointerId,clientX,clientY});
+const yaw=run('cam.yaw');
+dom.sky.onpointerdown(touch(1,300,300));
+dom.sky.onpointerdown(touch(2,500,300));
+dom.sky.onpointermove(touch(2,700,300));
+near(run('cam.lens[0]'),2);
+near(run('project([0,0,0],cam,800,600)[0]'),500);
+dom.sky.onpointerup(touch(2,700,300));
+dom.sky.onpointermove(touch(1,301,312));
+dom.sky.onpointerup(touch(1,301,312));
+near(run('cam.yaw'),yaw);
+near(run('cam.pitch'),.48);
+run("travel(findObject('Solar System'))");job();
+dom.follow.value='Earth';dom.follow.onchange();run('playing=true');
+for(let i=0;i<40;i++)wheel(-1000);
+tick(130);
+near(run('cam.lens[0]'),512);
+for(const direction of [-1,1]){
+ run('direction='+direction);tick(5);
+ const [x,y]=run("project(orbitAt('Earth',t),cam,800,600)");
+ near(x,400);near(y,300);
+}
+console.log('Wheel round trip, reversal, pinch, release and 512× orbit tracking passed');

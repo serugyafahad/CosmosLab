@@ -31,3 +31,7 @@ The browser test requests software WebGL, blocks network access, switches qualit
 2. Toggle Kerr ten times. Check lensing, spin, tour, infall, return state and GPU memory trend. Verify no accumulating frames, workers or contexts.
 3. Install Windows publish output on a clean machine with WebView2. Confirm no server prompt. Test fullscreen and PNG.
 4. Install Android debug build on a WebGL 2 phone. Test airplane mode, touch, rotation, system bars, bookmarks, suspend/resume and back navigation. Native downloads and fullscreen may require additional host handling.
+
+## Zoom regression · 0.2
+
+Linux Node test doubles exercised 180 off-axis animation frames with a 10⁻⁷ CSS pixel assertion tolerance, wheel direction changes, pinch centroid translation, release without rotation, and 512× Earth tracking in both time directions. The tolerance applies to double precision projection math only. Mesa llvmpipe linked all 18 shader variants and rendered off-centre disk and body samples at 8× and 64×. Chromium is still missing locally. Real touch hardware, trackpad event delivery and GPU performance at high magnification need device verification.

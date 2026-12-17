@@ -22,3 +22,8 @@ math{font-size:19px}#refs{font-size:12px;color:#b5c6d8}#refs h3{color:var(--a)}
 #formula math+math{font-size:14px}
 #back{top:8px;left:50%;transform:translateX(-50%);right:auto;bottom:auto}
 @media(max-width:370px){nav button,footer button,footer select{font-size:11px;padding:7px 5px}footer{right:4px}}
+#lensTools{position:fixed;right:24px;bottom:72px;display:flex;gap:3px;align-items:stretch}
+#lensTools button{font:15px Arial;min-width:34px;touch-action:manipulation}
+#lensTools #fit{width:67px;padding:6px 2px;color:var(--a);font:12px monospace}
+@media(max-width:820px){#lensTools{right:12px;bottom:61px}#identity{bottom:105px}#range{font-size:11px}}
+@media(max-height:460px){#identity{bottom:8px}#lensTools{bottom:50px}}

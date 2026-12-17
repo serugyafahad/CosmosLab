@@ -10,7 +10,7 @@ def uni(k,*a):
 def setup(i):
  global prog
  prog=programs[i];gl.glUseProgram(prog)
- uni('basis',*axes);uni('d',2.04 if kind=='disk' else 3.4 if kind=='body' else 2.65);uni('res',960,600)
+ uni('lens',1,0,0);uni('basis',*axes);uni('d',2.04 if kind=='disk' else 3.4 if kind=='body' else 2.65);uni('res',960,600)
 gl.glBindBuffer(34962,gen(gl.glGenBuffers))
 texture=gen(gl.glGenTextures)
 gl.glBindTexture(3553,texture)

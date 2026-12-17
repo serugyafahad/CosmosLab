@@ -10,7 +10,7 @@
 <section id="atlas" hidden><b>Navigation</b><input type="search" id="query" placeholder="Find a destination…" aria-label="Find destination"><div id="entries"></div></section>
 <section id="inspect" hidden><b>Object inspector</b><h2 id="title"></h2><div id="note"></div><p id="measure"></p>
 <button id="orbit">Orbit</button> <button id="free">Free flight</button> <button id="surface">Surface</button>
-<hr><button id="wider">↑ Wider view</button> <button id="closer">↓ Explore</button>
+<div id="tracking" hidden><label>Follow orbit<select id="follow"></select></label></div><hr><button id="wider">↑ Wider view</button> <button id="closer">↓ Explore</button>
 <hr><select id="slot" aria-label="Bookmark slot"><option>View 1</option><option>View 2</option><option>View 3</option><option>View 4</option></select><button id="save">＋ Bookmark</button> <button id="restore">Recall</button><p id="message"></p></section>
 <section id="science" hidden><b>Astrophysics laboratory</b><select id="experiment"></select><div id="vars"></div><h2 id="answer"></h2>
 <details open><summary>Calculation</summary><div id="formula"></div></details>
@@ -22,9 +22,10 @@
 <label>Travel speed<input id="speed" type="range" min="-2" max="2" step=".1" value="0"></label>
 <label><input type="checkbox" id="labels" checked> Object markers</label>
 <label><input type="checkbox" id="eclipse"> Model eclipse on planets</label>
-<p>Drag to turn · pinch / wheel to zoom · WASD to fly · arrows to turn · Space to pause · / to search · H for cinema · Esc to close</p>
+<p>Drag to turn · Shift-drag or use two fingers to pan · pinch / wheel to zoom at a point · + / − to zoom centrally · 0 to reset zoom · Solar System → Inspect → Follow orbit to lock a planet · WASD to fly · arrows to turn · Space to pause · / to search · H for cinema · Esc to close</p>
 <button id="full">Fullscreen</button> <button id="shot">PNG</button> <button id="hide">Cinema</button><p id="stats"></p></section>
 <div id="identity"><b id="type"></b><h1 id="name"></h1><div id="range"></div><div id="caption"></div></div>
+<div id="lensTools" role="group" aria-label="Optical zoom"><button id="zoomOut" aria-label="Zoom out">−</button><button id="fit" title="Reset zoom and centre (0)" aria-label="Reset zoom">1×</button><button id="zoomIn" aria-label="Zoom in">+</button></div>
 <footer><button id="tour">▷ Tour</button><button id="reverse" aria-label="Reverse time">⇄</button><button id="pause" aria-label="Pause or play">Ⅱ</button>
 <select id="rate" aria-label="Time speed"><option>.1×</option><option selected>1×</option><option>10×</option><option>100×</option></select><output id="time"></output><button id="home" aria-label="Reset view">⌖</button></footer>
 </div>

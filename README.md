@@ -1,7 +1,7 @@
 # CosmosLab
 **Explore. Simulate. Understand.**
 
-An offline-first astronomical atlas and teaching lab with a dedicated Kerr ray tracer. Version 0.1 is an experimental build. See [test evidence](TESTING.md) before relying on it.
+An offline-first astronomical atlas and teaching lab with a dedicated Kerr ray tracer. Version 0.2 is an experimental build. See [test evidence](TESTING.md) before relying on it.
 
 ## Start on Windows
 
@@ -37,3 +37,9 @@ gradle -p platform/android assembleDebug
 ```
 
 The Android debug APK target is under platform/android/build/outputs/apk/debug. The native hosts are source targets awaiting validation. No signed installer or production APK is included.
+
+## Zoom and focus · 0.2
+
+Wheel or pinch over a feature to magnify it. The point under the pointer stays fixed for a stationary scene. Drag to orbit, Shift-drag or use two fingers to pan. Use + and − to zoom about the centre. Press 0 or click the magnification readout to reset the lens without resetting time. Press Space to pause moving features.
+
+The optical range is 0.25× to 64×, extending to 512× in Solar System. To keep a moving planet centred, open Solar System → Inspect → Follow orbit. Tracking overrides pointer anchoring until you select Off or leave the orbit. Planet symbols remain enlarged. The original Kerr controls are unchanged.
