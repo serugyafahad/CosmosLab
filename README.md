@@ -43,3 +43,7 @@ The Android debug APK target is under platform/android/build/outputs/apk/debug. 
 Wheel or pinch over a feature to magnify it. The point under the pointer stays fixed for a stationary scene. Drag to orbit, Shift-drag or use two fingers to pan. Use + and − to zoom about the centre. Press 0 or click the magnification readout to reset the lens without resetting time. Press Space to pause moving features.
 
 The optical range is 0.25× to 64×, extending to 512× in Solar System. To keep a moving planet centred, open Solar System → Inspect → Follow orbit. Tracking overrides pointer anchoring until you select Off or leave the orbit. Planet symbols remain enlarged. The original Kerr controls are unchanged.
+
+## Contributing and security
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for scientific and simulation contribution standards, and [SECURITY.md](SECURITY.md) for security reporting guidance.
