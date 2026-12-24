@@ -47,3 +47,7 @@ The optical range is 0.25× to 64×, extending to 512× in Solar System. To keep
 ## Contributing and security
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for scientific and simulation contribution standards, and [SECURITY.md](SECURITY.md) for security reporting guidance.
+
+## Licensing and data provenance
+
+There is currently no `LICENSE` file at the repository root. Do not assume that the application source, inherited implementation, shaders, models or catalogue assets are licensed for redistribution or commercial reuse. Review upstream attribution and data provenance, then add an explicit project licence before external source or binary distribution.
